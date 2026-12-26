@@ -243,6 +243,8 @@ export default function Home() {
   const [page, setPage] = useState<Page>("home");
   // Private in-memory copy: the Content Studio demo never writes to the database or localStorage.
   const [studioCourses, setStudioCourses] = useState<Course[]>(() => JSON.parse(JSON.stringify(courses)) as Course[]);
+  const [savedStudioCourses, setSavedStudioCourses] = useState<Course[]>(() => JSON.parse(JSON.stringify(courses)) as Course[]);
+  const [studioSaveMessage, setStudioSaveMessage] = useState("");
   const [studioCourseId, setStudioCourseId] = useState(courses[0].id);
   const [studioLessonId, setStudioLessonId] = useState("study-references");
   const [studioSelectedBlockId, setStudioSelectedBlockId] = useState("references-text");
@@ -297,6 +299,9 @@ export default function Home() {
   const studioCourse = studioCourses.find((item) => item.id === studioCourseId) ?? studioCourses[0];
   const studioLessons = useMemo(() => getCourseLessons(studioCourse), [studioCourse]);
   const studioLesson = studioLessons.find((item) => item.id === studioLessonId) ?? studioLessons[0];
+  const savedStudioCourse = savedStudioCourses.find((item) => item.id === studioCourseId) ?? savedStudioCourses[0];
+  const savedStudioLesson = savedStudioCourse ? getCourseLessons(savedStudioCourse).find((item) => item.id === studioLessonId) ?? getCourseLessons(savedStudioCourse)[0] : undefined;
+  const studioHasUnsavedChanges = JSON.stringify(studioCourses) !== JSON.stringify(savedStudioCourses);
   const studioSelectedBlock = studioLesson?.blocks.find((item) => item.id === studioSelectedBlockId) ?? studioLesson?.blocks[0];
   const lessons = useMemo(() => getCourseLessons(course), [course]);
   const currentLesson = lessons[lessonIndex] ?? lessons[0];
@@ -419,8 +424,17 @@ export default function Home() {
     setStudioLessonId(id); setStudioSelectedBlockId(id + "-intro"); setLessonIndex(studioLessons.length); setCourseId(studioCourseId);
   }
 
+  function saveStudioDraft(andPreview = false) {
+    const snapshot = JSON.parse(JSON.stringify(studioCourses)) as Course[];
+    setSavedStudioCourses(snapshot);
+    setStudioSaveMessage("Draft saved in this browser session. It is not published.");
+    if (andPreview) setStudioStep("preview");
+  }
+
   function resetStudioDemo() {
     setStudioCourses(JSON.parse(JSON.stringify(courses)) as Course[]);
+    setSavedStudioCourses(JSON.parse(JSON.stringify(courses)) as Course[]);
+    setStudioSaveMessage("Demo content reset to the original examples.");
     setStudioCourseId(courses[0].id); setStudioLessonId("study-references");
     setStudioSelectedBlockId("references-text"); setStudioAddBlockType("");
     setCourseId(courses[0].id); setLessonIndex(1);
@@ -857,17 +871,14 @@ export default function Home() {
                 </div>
               </div>
             </div>
-            <div className="studio-step-actions"><button className="btn secondary" onClick={()=>setStudioStep("structure")}>← Structure</button><span className="reader-meta">Preview your lesson as a student will see it.</span><button className="btn" onClick={()=>setStudioStep("preview")}>Preview lesson →</button></div>
+            <div className="studio-step-actions"><button className="btn secondary" onClick={()=>setStudioStep("structure")}>← Structure</button><span className="reader-meta">{studioHasUnsavedChanges ? "Unsaved changes" : "All changes saved in this session"}</span><button className="btn secondary" onClick={()=>saveStudioDraft(false)}>Save draft</button><button className="btn" onClick={()=>saveStudioDraft(true)}>Save draft &amp; preview →</button></div>
           </section>}
 
           {studioStep === "preview" && <section className="studio-step-panel studio-preview-step">
-            <div className="studio-panel-heading"><div><div className="kicker">Step 3 · Student view</div><h2>Lesson preview</h2><p>Review the order, layout and media presentation before a future publishing workflow.</p></div><button className="btn secondary" onClick={()=>setStudioStep("lesson")}>← Back to editor</button></div>
+            <div className="studio-panel-heading"><div><div className="kicker">Step 3 · Student view</div><h2>Saved lesson preview</h2><p>This shows the last saved draft, not unsaved editor changes.</p></div><button className="btn secondary" onClick={()=>setStudioStep("lesson")}>← Back to editor</button></div>
             <article className="reader lesson-reader studio-reader-preview studio-reader-preview-full">
-              <span className="pill">Learner preview · not published</span>
-              <div className="reader-meta" style={{marginTop:14}}>{studioCourse.title} · {studioLesson.moduleTitle} · About {studioLesson.estimatedMinutes} minutes</div>
-              <h1>{studioLesson.title}</h1>
-              <div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{studioLesson.objective}</p></div>
-              <div className="lesson-content">{studioLesson.blocks.map(block=>renderBlock(block))}</div>
+              <span className="pill">Saved learner preview · draft, not published</span>
+              {savedStudioLesson ? <><div className="reader-meta" style={{marginTop:14}}>{savedStudioCourse.title} · {savedStudioLesson.moduleTitle} · About {savedStudioLesson.estimatedMinutes} minutes</div><h1>{savedStudioLesson.title}</h1><div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{savedStudioLesson.objective}</p></div><div className="lesson-content">{savedStudioLesson.blocks.map(block=>renderBlock(block))}</div></> : <p>Save a lesson draft to see it here.</p>}
             </article>
           </section>}
         </>}
