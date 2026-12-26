@@ -266,7 +266,6 @@ export default function Home() {
   const currentCompleted = progressData.completed.includes(currentLessonKey);
   const currentPassed = progressData.passed.includes(currentLessonKey);
   const currentHasAssessment = currentLesson?.blocks.some((block) => block.type === "quiz") ?? false;
-  const currentMissingPrerequisites = currentLesson ? getMissingPrerequisiteTitles(course, currentLesson, progressData.completed) : [];
   const currentNeedsPass = currentLesson?.completionMode === "confirm-and-pass";
   const completedCount = lessons.filter((item) => progressData.completed.includes(course.id + ":" + item.id)).length;
   const viewedCount = lessons.filter((item) => progressData.viewed.includes(course.id + ":" + item.id)).length;
