@@ -1,34 +1,182 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type Page = "home" | "library" | "courses" | "dashboard" | "publication" | "course" | "lesson" | "workspace";
-type Publication = { id: string; title: string; description: string; category: string; chapters: { title: string; body: string }[] };
-type Course = { id: string; title: string; description: string; level: string; duration: string; publicationIds: string[]; modules: { title: string; lessons: { title: string; body: string }[] }[] };
+type Publication = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  chapters: { title: string; body: string }[];
+};
+type LessonBlock =
+  | { id: string; type: "text"; heading?: string; body: string }
+  | { id: string; type: "callout"; label: string; body: string }
+  | { id: string; type: "quote"; body: string; source: string }
+  | { id: string; type: "reading"; publicationId: string; chapterIndex?: number; note: string }
+  | { id: string; type: "video"; title: string; description: string; assetUrl?: string }
+  | { id: string; type: "faq"; items: { question: string; answer: string }[] }
+  | { id: string; type: "activity"; title: string; prompt: string; instructions: string }
+  | { id: string; type: "quiz"; question: string; options: { id: string; label: string }[]; correctOptionId: string; explanation: string };
+type Lesson = { id: string; title: string; objective: string; estimatedMinutes: number; blocks: LessonBlock[] };
+type Course = {
+  id: string;
+  title: string;
+  description: string;
+  level: string;
+  duration: string;
+  publicationIds: string[];
+  modules: { title: string; lessons: Lesson[] }[];
+};
+type FeedbackRecord = {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  lessonId: string;
+  lessonTitle: string;
+  rating: "helpful" | "not-yet";
+  comment: string;
+  createdAt: string;
+};
+type SavedProgress = {
+  completed: string[];
+  reflections: Record<string, string>;
+  feedback: FeedbackRecord[];
+};
+
+const STORAGE_KEY = "ertoc-learning-preview-v2";
+const emptyProgress: SavedProgress = { completed: [], reflections: {}, feedback: [] };
 
 const publications: Publication[] = [
-  { id: "study-guide", title: "A Guide to Reading Study Materials", description: "A fictional sample publication showing how Church study resources can be organised and read.", category: "Study guide", chapters: [
-    { title: "Getting started", body: "This demonstration chapter shows the reading experience. Approved Church publications can be added by authorised editors after the content workflow is in place." },
-    { title: "Working with references", body: "Publication chapters can include structured content blocks, Scripture references, source notes, images and cross-references. This is placeholder text, not Church teaching." },
-  ] },
-  { id: "learning-handbook", title: "Learning Together: Sample Handbook", description: "A second fictional example to demonstrate a small collection of publications.", category: "Handbook", chapters: [
-    { title: "A shared learning space", body: "This sample demonstrates a publication with chapters and reusable reading components. It contains no approved theological material." },
-  ] },
+  {
+    id: "study-guide",
+    title: "A Guide to Reading Study Materials",
+    description: "A fictional sample publication showing how Church study resources can be organised and read.",
+    category: "Study guide",
+    chapters: [
+      { title: "Getting started", body: "This demonstration chapter shows the reading experience. Approved Church publications can be added by authorised editors after the content workflow is in place." },
+      { title: "Working with references", body: "Publication chapters can include structured content blocks, Scripture references, source notes, images and cross-references. This is placeholder text, not Church teaching." },
+    ],
+  },
+  {
+    id: "learning-handbook",
+    title: "Learning Together: Sample Handbook",
+    description: "A second fictional example to demonstrate a small collection of publications.",
+    category: "Handbook",
+    chapters: [
+      { title: "A shared learning space", body: "This sample demonstrates a publication with chapters and reusable reading components. It contains no approved theological material." },
+    ],
+  },
 ];
+
 const courses: Course[] = [
-  { id: "intro-learning", title: "Introduction to Christian Learning", description: "A fictional sample course demonstrating modules, lessons, learning checks and learner progress.", level: "Foundation", duration: "45 minutes", publicationIds: ["study-guide"], modules: [
-    { title: "Starting the journey", lessons: [
-      { title: "Welcome and orientation", body: "This sample lesson demonstrates the learner interface. Real course content will be supplied and approved by the Church." },
-      { title: "Working with study references", body: "This placeholder demonstrates lesson structure and source references. It is not an approved Church publication." },
-    ] },
-    { title: "Review and reflection", lessons: [
-      { title: "A short review", body: "A sample lesson for testing the learning flow and completion controls." },
-    ] },
-  ] },
-  { id: "study-skills", title: "Study Skills: A Sample Pathway", description: "A fictional self-paced pathway showing how short courses can be presented to learners.", level: "All learners", duration: "30 minutes", publicationIds: ["learning-handbook"], modules: [
-    { title: "Build a study routine", lessons: [{ title: "Planning a session", body: "This is demonstration text for a future lesson. It is not approved Church teaching." }] },
-  ] },
+  {
+    id: "intro-learning",
+    title: "Introduction to Christian Learning",
+    description: "A fictional sample course demonstrating a guided sequence of short lessons, references, video slots, questions and activities.",
+    level: "Foundation",
+    duration: "45 minutes",
+    publicationIds: ["study-guide"],
+    modules: [
+      {
+        title: "Starting the journey",
+        lessons: [
+          {
+            id: "welcome-orientation",
+            title: "Welcome and orientation",
+            objective: "Understand how a course is organised and how to move through its learning materials.",
+            estimatedMinutes: 8,
+            blocks: [
+              { id: "welcome-text", type: "text", heading: "Welcome to this study", body: "A good study experience should guide you one step at a time. Read the lesson, explore any supporting resource, consider the questions and complete the short activity before moving on." },
+              { id: "welcome-callout", type: "callout", label: "How to use this lesson", body: "Work through the sections in order. You can open a linked Library reading without losing your place, and you can return to this lesson whenever you are ready." },
+              { id: "welcome-video", type: "video", title: "Course introduction video", description: "A course provider can attach an approved MP4 or WebM video here. The player will appear in this space when a video file is supplied." },
+              { id: "welcome-faq", type: "faq", items: [
+                { question: "Do I need to finish a lesson in one sitting?", answer: "No. In the full platform, your progress and saved activity responses will be associated with your learner account. This preview saves progress in this browser only." },
+                { question: "Can I read a book and come back to the lesson?", answer: "Yes. Use the reading link in a lesson. The book opens in a reading panel, and closing it returns you to the same point in the lesson." },
+              ] },
+              { id: "welcome-quiz", type: "quiz", question: "What is the intended learning flow?", options: [
+                { id: "sequence", label: "Read, explore resources, reflect and continue" },
+                { id: "jump", label: "Open unrelated pages and start again each time" },
+              ], correctOptionId: "sequence", explanation: "Correct. The course is designed as one connected learning journey, with supporting material available in context." },
+            ],
+          },
+          {
+            id: "study-references",
+            title: "Working with study references",
+            objective: "Use a linked publication to explore the background and wider context of a lesson.",
+            estimatedMinutes: 12,
+            blocks: [
+              { id: "references-text", type: "text", heading: "Read in context", body: "A lesson should provide the guidance needed for the current topic. A linked book or publication provides the fuller context, additional explanation and source material without copying the whole publication into the course." },
+              { id: "references-reading", type: "reading", publicationId: "study-guide", chapterIndex: 1, note: "Open the sample chapter to see how a supporting book can sit alongside the lesson. Close the reading panel to return here." },
+              { id: "references-quote", type: "quote", body: "A useful reference helps the learner explore a subject in greater depth without interrupting the main lesson.", source: "Fictional learning-design example" },
+              { id: "references-activity", type: "activity", title: "Make a study note", prompt: "What additional context would you look for in a supporting book or reference?", instructions: "Write a short note in your own words. Your response is saved in this browser preview and is not sent to a facilitator." },
+              { id: "references-faq", type: "faq", items: [
+                { question: "Why link to the Library instead of copying the book into the course?", answer: "The Library remains the single reading source. The course points learners to the relevant publication and chapter, so the same resource can support more than one course." },
+                { question: "Will a book link change when a new edition is published?", answer: "A published course release should point to a specific approved publication revision. A later edition should only be added to a course through a reviewed course update." },
+              ] },
+            ],
+          },
+        ],
+      },
+      {
+        title: "Review and reflection",
+        lessons: [
+          {
+            id: "short-review",
+            title: "A short review",
+            objective: "Check your understanding and identify one useful next step.",
+            estimatedMinutes: 10,
+            blocks: [
+              { id: "review-text", type: "text", heading: "Bring the ideas together", body: "Review the main points from the earlier lessons. Consider which ideas were clear, which need more explanation and where a supporting publication could help." },
+              { id: "review-activity", type: "activity", title: "Personal reflection", prompt: "What is one question you would like to explore further?", instructions: "Record a brief reflection. In a future release, an authorised facilitator may be able to review submitted responses when the course is configured for that purpose." },
+              { id: "review-quiz", type: "quiz", question: "Where should a learner find the full context for a linked reading?", options: [
+                { id: "library", label: "In the linked Study Library publication" },
+                { id: "duplicated", label: "In a separate copied version hidden in the lesson" },
+              ], correctOptionId: "library", explanation: "The Study Library is the reading source. Lessons link to the relevant publication rather than duplicating it." },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: "study-skills",
+    title: "Study Skills: A Sample Pathway",
+    description: "A fictional self-paced pathway showing a practical lesson layout with activity and optional video content.",
+    level: "All learners",
+    duration: "30 minutes",
+    publicationIds: ["learning-handbook"],
+    modules: [
+      {
+        title: "Build a study routine",
+        lessons: [
+          {
+            id: "planning-session",
+            title: "Planning a session",
+            objective: "Create a simple plan for a focused study session.",
+            estimatedMinutes: 15,
+            blocks: [
+              { id: "planning-text", type: "text", heading: "Keep the plan manageable", body: "Choose one clear topic, set aside a realistic amount of time and identify the material you need. A short, focused study session is easier to review than a long list of unrelated tasks." },
+              { id: "planning-reading", type: "reading", publicationId: "learning-handbook", chapterIndex: 0, note: "Use this handbook as an example of a supporting resource." },
+              { id: "planning-video", type: "video", title: "Planning a study session", description: "Optional video slot for a short demonstration or facilitator explanation." },
+              { id: "planning-activity", type: "activity", title: "Plan your next session", prompt: "Write down the topic, the resource you will use and one question you want to answer.", instructions: "Keep your plan short and specific. Your response remains in this browser preview." },
+              { id: "planning-faq", type: "faq", items: [
+                { question: "Can a lesson contain more than one resource?", answer: "Yes. A lesson can include several reading links, video resources, activities and frequently asked questions, arranged in the order that supports the learning objective." },
+              ] },
+            ],
+          },
+        ],
+      },
+    ],
+  },
 ];
+
+function getCourseLessons(course: Course) {
+  return course.modules.flatMap((module, moduleIndex) =>
+    module.lessons.map((lesson) => ({ ...lesson, moduleTitle: module.title, moduleIndex })),
+  );
+}
 
 export default function Home() {
   const [page, setPage] = useState<Page>("home");
@@ -36,24 +184,156 @@ export default function Home() {
   const [publicationId, setPublicationId] = useState(publications[0].id);
   const [courseId, setCourseId] = useState(courses[0].id);
   const [lessonIndex, setLessonIndex] = useState(0);
-  const [completed, setCompleted] = useState<string[]>([]);
   const [answer, setAnswer] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
+  const [quizFeedback, setQuizFeedback] = useState<Record<string, string>>({});
+  const [readingPanel, setReadingPanel] = useState<{ publicationId: string; chapterIndex: number } | null>(null);
+  const [progressData, setProgressData] = useState<SavedProgress>(emptyProgress);
+  const [storageReady, setStorageReady] = useState(false);
+  const [feedbackRating, setFeedbackRating] = useState<"" | "helpful" | "not-yet">("");
+  const [feedbackComment, setFeedbackComment] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<SavedProgress>;
+        setProgressData({
+          completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          reflections: parsed.reflections && typeof parsed.reflections === "object" ? parsed.reflections : {},
+          feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+        });
+      }
+    } catch {
+      setProgressData(emptyProgress);
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progressData));
+    } catch {
+      // Browser storage may be unavailable; the lesson can still be used in this session.
+    }
+  }, [progressData, storageReady]);
+
   const publication = publications.find((item) => item.id === publicationId) ?? publications[0];
   const course = courses.find((item) => item.id === courseId) ?? courses[0];
-  const lessons = useMemo(() => course.modules.flatMap((module, moduleIndex) => module.lessons.map((lesson) => ({ ...lesson, moduleTitle: module.title, moduleIndex }))), [course]);
+  const lessons = useMemo(() => getCourseLessons(course), [course]);
   const currentLesson = lessons[lessonIndex] ?? lessons[0];
-  const progress = lessons.length ? Math.round(lessons.filter((item) => completed.includes(course.id + ":" + item.title)).length / lessons.length * 100) : 0;
+  const completedCount = lessons.filter((item) => progressData.completed.includes(course.id + ":" + item.id)).length;
+  const progress = lessons.length ? Math.round((completedCount / lessons.length) * 100) : 0;
+  const allLessons = courses.flatMap((item) => getCourseLessons(item).map((lesson) => ({ courseId: item.id, lessonId: lesson.id })));
+  const overallCompleted = allLessons.filter((item) => progressData.completed.includes(item.courseId + ":" + item.lessonId)).length;
+  const overallProgress = allLessons.length ? Math.round((overallCompleted / allLessons.length) * 100) : 0;
   const filteredPublications = publications.filter((item) => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase()));
   const filteredCourses = courses.filter((item) => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase()));
+  const readingPublication = readingPanel ? publications.find((item) => item.id === readingPanel.publicationId) : null;
+  const readingChapter = readingPublication?.chapters[readingPanel?.chapterIndex ?? 0];
 
-  function openCourse(id: string) { setCourseId(id); setLessonIndex(0); setAnswer(""); setFeedback(""); setPage("course"); }
+  function openCourse(id: string) {
+    setCourseId(id);
+    setLessonIndex(0);
+    setAnswer("");
+    setPage("course");
+  }
+
+  function openLesson(id: string, lessonId: string) {
+    const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
+    const selectedIndex = getCourseLessons(selectedCourse).findIndex((item) => item.id === lessonId);
+    setCourseId(id);
+    setLessonIndex(Math.max(0, selectedIndex));
+    setFeedbackRating("");
+    setFeedbackComment("");
+    setPage("lesson");
+  }
+
+  function continueCourse(id: string) {
+    const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
+    const courseLessons = getCourseLessons(selectedCourse);
+    const nextIndex = courseLessons.findIndex((item) => !progressData.completed.includes(selectedCourse.id + ":" + item.id));
+    setCourseId(id);
+    setLessonIndex(nextIndex === -1 ? 0 : nextIndex);
+    setPage("lesson");
+  }
+
   function markComplete() {
-    const key = course.id + ":" + currentLesson.title;
-    setCompleted((items) => items.includes(key) ? items : [...items, key]);
-    if (lessonIndex < lessons.length - 1) setLessonIndex((index) => index + 1);
-    else setPage("course");
-    setAnswer(""); setFeedback("");
+    if (!currentLesson) return;
+    const key = course.id + ":" + currentLesson.id;
+    setProgressData((previous) => ({
+      ...previous,
+      completed: previous.completed.includes(key) ? previous.completed : [...previous.completed, key],
+    }));
+    if (lessonIndex < lessons.length - 1) {
+      setLessonIndex((index) => index + 1);
+      setFeedbackRating("");
+      setFeedbackComment("");
+    } else {
+      setPage("course");
+    }
+  }
+
+  function saveFeedback() {
+    if (!currentLesson || !feedbackRating) return;
+    const record: FeedbackRecord = {
+      id: currentLesson.id + "-" + Date.now(),
+      courseId: course.id,
+      courseTitle: course.title,
+      lessonId: currentLesson.id,
+      lessonTitle: currentLesson.title,
+      rating: feedbackRating,
+      comment: feedbackComment.trim(),
+      createdAt: new Date().toISOString(),
+    };
+    setProgressData((previous) => ({ ...previous, feedback: [record, ...previous.feedback] }));
+    setFeedbackRating("");
+    setFeedbackComment("");
+  }
+
+  function saveReflection(key: string, value: string) {
+    setProgressData((previous) => ({
+      ...previous,
+      reflections: { ...previous.reflections, [key]: value },
+    }));
+  }
+
+  function openReading(id: string, chapterIndex = 0) {
+    setReadingPanel({ publicationId: id, chapterIndex });
+  }
+
+  function renderBlock(block: LessonBlock) {
+    switch (block.type) {
+      case "text":
+        return <section className="lesson-block" key={block.id}>{block.heading && <h2>{block.heading}</h2>}<p>{block.body}</p></section>;
+      case "callout":
+        return <aside className="lesson-callout" key={block.id}><strong>{block.label}</strong><p>{block.body}</p></aside>;
+      case "quote":
+        return <blockquote className="lesson-quote" key={block.id}><p>“{block.body}”</p><cite>{block.source}</cite></blockquote>;
+      case "reading": {
+        const linked = publications.find((item) => item.id === block.publicationId);
+        if (!linked) return null;
+        const chapter = linked.chapters[block.chapterIndex ?? 0];
+        return <section className="lesson-resource" key={block.id}><div className="resource-icon">▤</div><div className="resource-copy"><div className="kicker">Study Library reading</div><strong>{linked.title}</strong><p>{block.note}</p>{chapter && <small>Suggested chapter: {chapter.title}</small>}</div><button className="btn secondary" onClick={() => openReading(linked.id, block.chapterIndex ?? 0)}>Read in context</button></section>;
+      }
+      case "video":
+        return <section className="video-resource" key={block.id}><div className="video-heading"><span className="video-play">▶</span><div><div className="kicker">Video resource</div><h3>{block.title}</h3></div></div><p>{block.description}</p>{block.assetUrl ? <video className="lesson-video" controls preload="metadata"><source src={block.assetUrl} />Your browser does not support the video element.</video> : <div className="video-empty">Video slot ready · An authorised course editor can attach an approved video file here.</div>}</section>;
+      case "faq":
+        return <section className="lesson-faq" key={block.id}><div className="kicker">Frequently asked questions</div><h2>Questions about this lesson</h2>{block.items.map((item, index) => <details className="faq-item" key={block.id + "-" + index}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</section>;
+      case "activity": {
+        const reflectionKey = currentLesson.id + ":" + block.id;
+        return <section className="lesson-activity" key={block.id}><div className="kicker">Study activity</div><h2>{block.title}</h2><p><strong>{block.prompt}</strong></p><p>{block.instructions}</p><textarea value={progressData.reflections[reflectionKey] ?? ""} onChange={(event) => saveReflection(reflectionKey, event.target.value)} placeholder="Write your notes here…" rows={4} aria-label={block.title + " response"} /><div className="reader-meta">Saved in this browser preview</div></section>;
+      }
+      case "quiz": {
+        const selected = quizAnswers[block.id] ?? "";
+        const feedbackText = quizFeedback[block.id] ?? "";
+        return <section className="lesson-quiz" key={block.id}><div className="kicker">Knowledge check</div><h2>{block.question}</h2><div className="quiz-options">{block.options.map((option) => <label className={"quiz-option " + (selected === option.id ? "selected" : "")} key={option.id}><input type="radio" name={"quiz-" + block.id} value={option.id} checked={selected === option.id} onChange={() => { setQuizAnswers((previous) => ({ ...previous, [block.id]: option.id })); setQuizFeedback((previous) => ({ ...previous, [block.id]: "" })); }} /><span>{option.label}</span></label>)}</div><button className="btn secondary" disabled={!selected} onClick={() => setQuizFeedback((previous) => ({ ...previous, [block.id]: selected === block.correctOptionId ? "Correct. " + block.explanation : "Not quite. Review the lesson and try again." }))}>Check answer</button>{feedbackText && <p className="quiz-feedback" role="status">{feedbackText}</p>}</section>;
+      }
+      default:
+        return null;
+    }
   }
 
   return (
@@ -63,30 +343,31 @@ export default function Home() {
           <span className="brand-mark">E</span><span>ERToc<small>Learning Portal</small></span>
         </a>
         <nav className="nav" aria-label="Main navigation">
-          {([["home","Home"],["library","Study Library"],["courses","Courses"],["dashboard","My Learning"],["workspace","For authors"]] as [Page,string][]).map(([id,label]) => <button key={id} className={page===id || (page==="publication"&&id==="library") || (["course","lesson"].includes(page)&&id==="courses") ? "active" : ""} onClick={() => setPage(id)}>{label}</button>)}
+          {([["home", "Home"], ["library", "Study Library"], ["courses", "Courses"], ["dashboard", "My Learning"], ["workspace", "For authors"]] as [Page, string][]).map(([id, label]) => <button key={id} className={page === id || (page === "publication" && id === "library") || (["course", "lesson"].includes(page) && id === "courses") ? "active" : ""} onClick={() => setPage(id)}>{label}</button>)}
         </nav>
       </div></header>
       <main>
         {page === "home" && <>
           <section className="hero">
-            <div><div className="eyebrow">Study · Learn · Grow</div><h1>A place to explore, study and learn together.</h1><p>The ERToc Learning Portal brings Church publications and learning programmes into one thoughtful, accessible space — for independent study and learning together.</p><div className="hero-actions"><button className="btn" onClick={() => setPage("library")}>Explore the Study Library</button><button className="btn secondary" onClick={() => setPage("courses")}>Browse courses</button></div></div>
-            <div className="hero-art" aria-hidden="true"><div className="book-stack"><div className="book one"><span>ERToc · Study</span><strong>Read<br/>with care.</strong><small>Study Library</small></div><div className="book two"><span>Learning</span><strong>Learn<br/>together.</strong><small>Learning Portal</small></div><div className="book three"><span>Explore · Reflect</span><strong>Grow in<br/>understanding.</strong><small>ERToc</small></div></div></div>
+            <div><div className="eyebrow">Study · Learn · Grow</div><h1>A place to explore, study and learn together.</h1><p>The ERToc Learning Portal brings Church publications and guided learning programmes into one thoughtful, accessible space — with supporting reading available alongside each study.</p><div className="hero-actions"><button className="btn" onClick={() => setPage("library")}>Explore the Study Library</button><button className="btn secondary" onClick={() => setPage("courses")}>Browse courses</button></div></div>
+            <div className="hero-art" aria-hidden="true"><div className="book-stack"><div className="book one"><span>ERToc · Study</span><strong>Read<br />with care.</strong><small>Study Library</small></div><div className="book two"><span>Learning</span><strong>Learn<br />together.</strong><small>Learning Portal</small></div><div className="book three"><span>Explore · Reflect</span><strong>Grow in<br />understanding.</strong><small>ERToc</small></div></div></div>
           </section>
-          <section className="section"><div className="section-head"><div><div className="eyebrow" style={{color:"var(--green)"}}>Discover</div><h2>Explore the portal</h2><p>One home for reading, learning and following a course.</p></div></div><div className="grid">
-            <button className="card" onClick={() => setPage("library")} style={{textAlign:"left"}}><div className="card-top"><span className="icon-tile">▤</span><span className="pill">Read</span></div><h3>Study Library</h3><p>Browse publications, chapters and structured study resources.</p><span className="card-action">Explore publications →</span></button>
-            <button className="card" onClick={() => setPage("courses")} style={{textAlign:"left"}}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">Learn</span></div><h3>Learning programmes</h3><p>Follow self-paced courses, modules, lessons and activities.</p><span className="card-action">Browse courses →</span></button>
-            <button className="card" onClick={() => setPage("dashboard")} style={{textAlign:"left"}}><div className="card-top"><span className="icon-tile">◷</span><span className="pill">Progress</span></div><h3>My learning</h3><p>See a preview of lesson completion and learning progress.</p><span className="card-action">View dashboard →</span></button>
+          <section className="section"><div className="section-head"><div><div className="eyebrow" style={{ color: "var(--green)" }}>Discover</div><h2>Explore the portal</h2><p>Read publications, follow a guided study and return to your learning progress.</p></div></div><div className="grid">
+            <button className="card" onClick={() => setPage("library")} style={{ textAlign: "left" }}><div className="card-top"><span className="icon-tile">▤</span><span className="pill">Read</span></div><h3>Study Library</h3><p>A simple reading area for publications, chapters and reference materials.</p><span className="card-action">Explore publications →</span></button>
+            <button className="card" onClick={() => setPage("courses")} style={{ textAlign: "left" }}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">Study</span></div><h3>Learning programmes</h3><p>Follow lessons in order, with linked reading, videos, questions and activities.</p><span className="card-action">Browse courses →</span></button>
+            <button className="card" onClick={() => setPage("dashboard")} style={{ textAlign: "left" }}><div className="card-top"><span className="icon-tile">◷</span><span className="pill">Progress</span></div><h3>My learning</h3><p>Return to a course and see which lessons you have completed.</p><span className="card-action">View dashboard →</span></button>
           </div></section>
-          <section className="section"><div className="notice">Demonstration preview: all sample titles and lesson text are fictional placeholders, not approved Church teaching. Accounts, saved progress and publishing controls will be enabled only after authentication is implemented.</div></section>
+          <section className="section"><div className="notice">Demonstration preview: all sample titles and lesson text are fictional placeholders, not approved Church teaching. Progress, notes and feedback are saved only in this browser; account-based storage and provider reporting require the backend and authentication stages.</div></section>
         </>}
-        {page === "library" && <><div className="page-head"><div className="eyebrow">Read and explore</div><h1 className="page-title">Study Library</h1><p>Browse publications and structured study materials. The examples below are fictional placeholders.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search publications…" aria-label="Search publications"/></div><div className="grid">{filteredPublications.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">▤</span><span className="pill">{item.category}</span></div><h3>{item.title}</h3><p>{item.description}</p><button className="text-link" onClick={() => {setPublicationId(item.id);setPage("publication");}}>Open publication →</button></article>)}</div>{filteredPublications.length===0&&<div className="empty">No publications match that search.</div>}</>}
-        {page === "publication" && <><button className="text-link" onClick={() => setPage("library")}>← Back to Study Library</button><div className="reader-layout"><aside className="sidebar"><div className="kicker">In this publication</div><h3>{publication.title}</h3>{publication.chapters.map((chapter,index)=><button className="sidebar-item" key={chapter.title} onClick={() => document.getElementById("chapter-"+index)?.scrollIntoView({behavior:"smooth"})}>{index+1}. {chapter.title}</button>)}</aside><article className="reader"><span className="pill">Fictional demonstration</span><h1>{publication.title}</h1><p className="reader-meta">{publication.category} · Sample publication</p><p>{publication.description}</p>{publication.chapters.map((chapter,index)=><section id={"chapter-"+index} key={chapter.title}><h2>{index+1}. {chapter.title}</h2><p>{chapter.body}</p><div className="reference">Example source/reference block. Approved Scripture and publication references will be entered by authorised editors.</div></section>)}</article></div></>}
-        {page === "courses" && <><div className="page-head"><div className="eyebrow">Learn at your own pace</div><h1 className="page-title">Learning programmes</h1><p>Explore self-paced learning pathways and course outlines. Facilitator-led cohorts will be added in a later stage.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses…" aria-label="Search courses"/></div><div className="grid">{filteredCourses.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">{item.level}</span></div><h3>{item.title}</h3><p>{item.description}</p><div className="reader-meta">{item.duration} · {item.modules.length} modules</div><button className="text-link" onClick={() => openCourse(item.id)}>View course →</button></article>)}</div>{filteredCourses.length===0&&<div className="empty">No courses match that search.</div>}</>}
-        {page === "course" && <><button className="text-link" onClick={() => setPage("courses")}>← Back to courses</button><div className="page-head"><div className="eyebrow">Course overview · {course.level}</div><h1 className="page-title">{course.title}</h1><p>{course.description}</p><div className="reader-meta">{course.duration} · {lessons.length} lessons</div></div><section className="surface"><div className="kicker">Recommended reading</div><h2 style={{font:"500 23px Georgia,serif",margin:"5px 0 12px"}}>From the Study Library</h2><p className="reader-meta">This course links to supporting publications. Open a resource here and return to the course whenever you are ready.</p>{course.publicationIds.map((id)=>{const linked=publications.find((item)=>item.id===id);return linked?<div className="course-row" key={linked.id}><div><strong>{linked.title}</strong><small>{linked.category} · {linked.chapters.length} chapters</small></div><button className="btn secondary" onClick={()=>{setPublicationId(linked.id);setPage("publication");}}>Read publication</button></div>:null})}</section><section className="surface"><div className="course-row"><strong>Your sample progress</strong><span className="reader-meta">{progress}%</span></div><div className="progress-track"><span style={{width:progress+"%"}}/></div>{course.modules.map((module,moduleIndex)=><div key={module.title} style={{marginTop:24}}><div className="kicker">Module {moduleIndex+1}</div><h2 style={{font:"500 23px Georgia,serif",margin:"5px 0"}}>{module.title}</h2>{module.lessons.map((lesson)=>{const isDone=completed.includes(course.id+":"+lesson.title);return <div className="course-row" key={lesson.title}><div><strong>{lesson.title}</strong><small>{isDone?"Completed":"Lesson"}</small></div><button className="btn secondary" onClick={()=>{setLessonIndex(lessons.findIndex((item)=>item.title===lesson.title));setPage("lesson");}}>{isDone?"Review":"Open lesson"}</button></div>})}</div>)}</section></>}
-        {page === "lesson" && currentLesson && <><button className="text-link" onClick={() => setPage("course")}>← Back to course overview</button><div className="reader-layout"><aside className="sidebar"><div className="kicker">Course outline</div><h3>{course.title}</h3>{lessons.map((item,index)=><button key={item.title} className={"sidebar-item "+(index===lessonIndex?"active":"")} onClick={()=>{setLessonIndex(index);setAnswer("");setFeedback("");}}>{completed.includes(course.id+":"+item.title)?"✓ ":""}{index+1}. {item.title}</button>)}</aside><article className="reader"><span className="pill">Fictional sample lesson</span><div className="reader-meta" style={{marginTop:14}}>{currentLesson.moduleTitle} · Lesson {lessonIndex+1} of {lessons.length}</div><h1>{currentLesson.title}</h1><h2>Learning objective</h2><p>Understand the purpose and structure of this sample learning activity.</p><h2>Lesson content</h2><p>{currentLesson.body}</p><div className="reference">Sample reference component. No approved Church source material is included in this demonstration.</div><section className="surface" style={{marginTop:25}}><div className="kicker">Learning check</div><h2 style={{marginTop:7}}>What does this sample lesson demonstrate?</h2>{[["interface","A reusable learning interface"],["teaching","An approved Church publication"]].map(([value,label])=><label key={value} style={{display:"flex",gap:10,alignItems:"center",padding:"9px 0",fontSize:14}}><input type="radio" name="answer" value={value} checked={answer===value} onChange={()=>{setAnswer(value);setFeedback("");}}/>{label}</label>)}<button className="btn" style={{marginTop:12}} onClick={()=>setFeedback(answer==="interface"?"Correct. This is fictional demonstration content.":"Please try again. This sample is demonstrating the learning interface.")} disabled={!answer}>Check answer</button>{feedback&&<p role="status" className="reader-meta">{feedback}</p>}</section><button className="btn" style={{marginTop:20}} onClick={markComplete}>Mark lesson complete →</button></article></div></>}
-        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>This is a temporary, in-session preview. Progress is not yet saved to an account or database.</p></div><div className="stat-grid"><div className="stat"><strong>{courses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{completed.length}</strong><span>Lessons completed this visit</span></div><div className="stat"><strong>{Math.round(completed.length/3*100)}%</strong><span>Illustrative progress</span></div></div><div className="surface">{courses.map((item)=><div className="course-row" key={item.id}><div><strong>{item.title}</strong><small>{item.modules.reduce((total,module)=>total+module.lessons.length,0)} lessons · {item.duration}</small></div><button className="btn secondary" onClick={()=>openCourse(item.id)}>Continue</button></div>)}</div></>}
-        {page === "workspace" && <><div className="page-head"><div className="eyebrow">Content governance</div><h1 className="page-title">Author workspace</h1><p>The authoring experience is being prepared. Real editing and publishing will require authenticated accounts and server-side permissions.</p></div><div className="notice">This area is intentionally read-only in this release. We will not expose content creation or publishing actions until sign-in, author roles, reviewer approval and audit history are implemented.</div><div className="grid section"><article className="card"><span className="pill">Planned</span><h3>Study publications</h3><p>Create publication drafts, chapters, content blocks and source references.</p></article><article className="card"><span className="pill">Planned</span><h3>Course builder</h3><p>Organise courses into modules, lessons, activities and assessments.</p></article><article className="card"><span className="pill">Planned</span><h3>Review and publish</h3><p>Submit content for review, approve revisions and publish controlled releases.</p></article></div></>}
+        {page === "library" && <><div className="page-head"><div className="eyebrow">Read and explore</div><h1 className="page-title">Study Library</h1><p>A straightforward reading area for publications and reference materials. Courses link to the relevant book or chapter when learners need more context.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search publications…" aria-label="Search publications" /></div><div className="grid">{filteredPublications.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">▤</span><span className="pill">{item.category}</span></div><h3>{item.title}</h3><p>{item.description}</p><button className="text-link" onClick={() => { setPublicationId(item.id); setPage("publication"); }}>Open publication →</button></article>)}</div>{filteredPublications.length === 0 && <div className="empty">No publications match that search.</div>}</>}
+        {page === "publication" && <><button className="text-link" onClick={() => setPage("library")}>← Back to Study Library</button><div className="reader-layout"><aside className="sidebar"><div className="kicker">In this publication</div><h3>{publication.title}</h3>{publication.chapters.map((chapter, index) => <button className="sidebar-item" key={chapter.title} onClick={() => document.getElementById("chapter-" + index)?.scrollIntoView({ behavior: "smooth" })}>{index + 1}. {chapter.title}</button>)}</aside><article className="reader"><span className="pill">Fictional demonstration</span><h1>{publication.title}</h1><p className="reader-meta">{publication.category} · Sample publication</p><p>{publication.description}</p>{publication.chapters.map((chapter, index) => <section id={"chapter-" + index} key={chapter.title}><h2>{index + 1}. {chapter.title}</h2><p>{chapter.body}</p><div className="reference">Example source/reference block. Approved Scripture and publication references will be entered by authorised editors.</div></section>)}</article></div></>}
+        {page === "courses" && <><div className="page-head"><div className="eyebrow">Learn at your own pace</div><h1 className="page-title">Learning programmes</h1><p>Each course is arranged into short modules and lessons. Supporting books, videos, FAQs and activities appear where they are relevant to the study.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses…" aria-label="Search courses" /></div><div className="grid">{filteredCourses.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">{item.level}</span></div><h3>{item.title}</h3><p>{item.description}</p><div className="reader-meta">{item.duration} · {item.modules.length} modules · {getCourseLessons(item).length} lessons</div><button className="text-link" onClick={() => openCourse(item.id)}>View course →</button></article>)}</div>{filteredCourses.length === 0 && <div className="empty">No courses match that search.</div>}</>}
+        {page === "course" && <><button className="text-link" onClick={() => setPage("courses")}>← Back to courses</button><div className="page-head"><div className="eyebrow">Course overview · {course.level}</div><h1 className="page-title">{course.title}</h1><p>{course.description}</p><div className="reader-meta">{course.duration} · {lessons.length} lessons</div></div><section className="surface course-progress"><div className="course-row"><strong>Your learning progress</strong><span className="reader-meta">{completedCount} of {lessons.length} lessons · {progress}%</span></div><div className="progress-track"><span style={{ width: progress + "%" }} /></div><button className="btn" style={{ marginTop: 16 }} onClick={() => continueCourse(course.id)}>{completedCount === lessons.length && lessons.length > 0 ? "Review course" : "Continue learning"} →</button></section><section className="surface"><div className="kicker">Recommended reading</div><h2 className="surface-title">From the Study Library</h2><p className="reader-meta">These supporting publications are available for reading. Open a resource and return to your course when you are ready.</p>{course.publicationIds.map((id) => { const linked = publications.find((item) => item.id === id); return linked ? <div className="course-row" key={linked.id}><div><strong>{linked.title}</strong><small>{linked.category} · {linked.chapters.length} chapters</small></div><button className="btn secondary" onClick={() => { setPublicationId(linked.id); setPage("publication"); }}>Open publication</button></div> : null; })}</section><section className="surface"><div className="kicker">Course outline</div><h2 className="surface-title">Modules and lessons</h2>{course.modules.map((module, moduleIndex) => <div key={module.title} style={{ marginTop: 23 }}><div className="kicker">Module {moduleIndex + 1}</div><h3 className="module-title">{module.title}</h3>{module.lessons.map((lesson) => { const isDone = progressData.completed.includes(course.id + ":" + lesson.id); return <div className="course-row" key={lesson.id}><div><strong>{lesson.title}</strong><small>{lesson.estimatedMinutes} minutes · {isDone ? "Completed" : "Lesson"}</small></div><button className="btn secondary" onClick={() => openLesson(course.id, lesson.id)}>{isDone ? "Review lesson" : "Open lesson"}</button></div>; })}</div>)}</section></>}
+        {page === "lesson" && currentLesson && <><button className="text-link" onClick={() => setPage("course")}>← Back to course overview</button><div className="lesson-shell"><aside className="sidebar lesson-sidebar"><div className="kicker">Your study path</div><h3>{course.title}</h3><div className="lesson-mini-progress"><div className="course-row"><small>Course progress</small><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: progress + "%" }} /></div></div>{lessons.map((item, index) => <button key={item.id} className={"sidebar-item " + (index === lessonIndex ? "active" : "")} onClick={() => { setLessonIndex(index); setFeedbackRating(""); setFeedbackComment(""); }}>{progressData.completed.includes(course.id + ":" + item.id) ? "✓ " : ""}{index + 1}. {item.title}</button>)}</aside><article className="reader lesson-reader"><span className="pill">Lesson {lessonIndex + 1} of {lessons.length}</span><div className="reader-meta" style={{ marginTop: 14 }}>{currentLesson.moduleTitle} · About {currentLesson.estimatedMinutes} minutes</div><h1>{currentLesson.title}</h1><div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{currentLesson.objective}</p></div><div className="lesson-content">{currentLesson.blocks.map((block) => renderBlock(block))}</div><section className="lesson-feedback"><div className="kicker">Help us improve this study</div><h2>Was this lesson helpful?</h2><p>Your response helps the course provider understand where learners may need clearer explanations or additional support.</p><div className="feedback-actions"><button className={"feedback-choice " + (feedbackRating === "helpful" ? "selected" : "")} onClick={() => setFeedbackRating("helpful")}>Yes, it was helpful</button><button className={"feedback-choice " + (feedbackRating === "not-yet" ? "selected" : "")} onClick={() => setFeedbackRating("not-yet")}>I need more explanation</button></div><textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} rows={3} placeholder="Optional: tell the provider what was clear or what could be improved…" aria-label="Optional lesson feedback" /><button className="btn secondary" disabled={!feedbackRating} onClick={saveFeedback}>Submit feedback</button><div className="reader-meta">Preview only: feedback is stored in this browser and is not yet sent to the course provider.</div></section><div className="lesson-footer"><button className="btn secondary" onClick={() => setPage("course")}>Course overview</button><button className="btn" onClick={markComplete}>{progressData.completed.includes(course.id + ":" + currentLesson.id) ? "Continue to next lesson" : "Mark complete & continue"} →</button></div></article></div></>}
+        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>Continue a study and see your saved lesson completion. This preview saves progress and notes in this browser only.</p></div><div className="stat-grid"><div className="stat"><strong>{courses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{overallCompleted}</strong><span>Lessons completed</span></div><div className="stat"><strong>{overallProgress}%</strong><span>Overall progress</span></div></div><div className="surface">{courses.map((item) => { const itemLessons = getCourseLessons(item); const itemCompleted = itemLessons.filter((lesson) => progressData.completed.includes(item.id + ":" + lesson.id)).length; const itemProgress = itemLessons.length ? Math.round(itemCompleted / itemLessons.length * 100) : 0; return <div className="dashboard-course" key={item.id}><div className="course-row"><div><strong>{item.title}</strong><small>{itemCompleted} of {itemLessons.length} lessons · {item.duration}</small></div><button className="btn secondary" onClick={() => continueCourse(item.id)}>Continue</button></div><div className="progress-track"><span style={{ width: itemProgress + "%" }} /></div></div>; })}</div></>}
+        {page === "workspace" && <><div className="page-head"><div className="eyebrow">Course provider view</div><h1 className="page-title">Learning review</h1><p>A preview of the feedback a course provider could review to identify unclear lessons and common learner questions.</p></div><div className="notice">Preview data only: feedback shown here comes from this browser. A secure provider dashboard, shared reporting, learner identity controls and exports will be connected after backend and role-based access are implemented.</div><div className="stat-grid"><div className="stat"><strong>{progressData.feedback.length}</strong><span>Feedback responses on this browser</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "helpful").length}</strong><span>Marked helpful</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "not-yet").length}</strong><span>Needs more explanation</span></div></div><section className="surface"><div className="kicker">Learner feedback</div><h2 className="surface-title">Responses to review</h2>{progressData.feedback.length === 0 ? <div className="empty">No lesson feedback has been submitted in this browser yet. Learner responses will appear here in this preview.</div> : progressData.feedback.map((item) => <article className="feedback-record" key={item.id}><div className="course-row"><div><strong>{item.lessonTitle}</strong><small>{item.courseTitle} · {new Date(item.createdAt).toLocaleDateString()}</small></div><span className="pill">{item.rating === "helpful" ? "Helpful" : "Needs explanation"}</span></div>{item.comment ? <p>{item.comment}</p> : <p className="reader-meta">No additional comment supplied.</p>}</article>)}</section><section className="surface"><div className="kicker">Content template</div><h2 className="surface-title">What a lesson can contain</h2><div className="template-grid"><span>Lesson text and headings</span><span>Study Library links</span><span>Uploaded video slot</span><span>Frequently asked questions</span><span>Reflection activities</span><span>Knowledge checks</span><span>Learner feedback prompt</span><span>Completion tracking</span></div></section></>}
       </main>
+      {readingPanel && readingPublication && readingChapter && <div className="reading-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReadingPanel(null); }}><section className="reading-panel" role="dialog" aria-modal="true" aria-labelledby="reading-panel-title"><div className="reading-panel-head"><div><div className="kicker">Study Library · Reading view</div><h2 id="reading-panel-title">{readingPublication.title}</h2><p className="reader-meta">{readingPublication.category} · Chapter {readingPanel.chapterIndex + 1} of {readingPublication.chapters.length}</p></div><button className="btn secondary" onClick={() => setReadingPanel(null)}>Return to lesson ✕</button></div><div className="reading-panel-body"><h3>{readingChapter.title}</h3><p>{readingChapter.body}</p><div className="reference">This is a fictional sample publication. Approved content will be displayed here in its published form.</div></div><div className="reading-panel-footer"><button className="btn secondary" disabled={readingPanel.chapterIndex === 0} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex - 1 } : previous)}>← Previous chapter</button><button className="btn secondary" disabled={readingPanel.chapterIndex >= readingPublication.chapters.length - 1} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex + 1 } : previous)}>Next chapter →</button></div></section></div>}
       <footer className="footer">ERToc Learning Portal · Demonstration content only · Not approved Church teaching</footer>
     </>
   );
