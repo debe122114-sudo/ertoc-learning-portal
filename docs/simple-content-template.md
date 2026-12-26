@@ -1,18 +1,17 @@
-# Simple content template: Study Library + Learning Platform
+# Practical content template: Study Library + Learning Platform
 
-This document defines the first content pattern for the ERToc Learning Portal. It is deliberately small so authors can prepare material without learning a complicated publishing system.
+This guide defines a simple, repeatable way to prepare study content for the ERToc Learning Portal. Authors should be able to focus on the material and its learning purpose, not on technical layout.
 
-## 1. One portal, two clear destinations
+## 1. Keep the Library and the study journey distinct
 
-- **Study Library** is the source of approved reading material: publications, chapters and reference resources.
-- **Learning Programmes** guide a learner through a planned sequence: course, modules, lessons and activities.
-- A course may link to one or more specific published Library revisions as recommended or required reading.
+- **Study Library** is the reading collection: approved books, publications, chapters and reference material.
+- **Courses** provide the guided study journey: modules, lessons, activities, knowledge checks and progress.
+- A course links to the relevant Library publication and, where useful, a particular chapter. It does not copy the whole book into the lesson.
+- A lesson may include several supporting resources, placed next to the part of the study where they are useful.
 
-Do not copy a whole publication into a course. Link to the Library item so that there is one maintained source of truth.
+The Library can remain a straightforward reading experience. The course is where the teaching sequence and learner interaction happen.
 
-## 2. Publication template
-
-Use this simple structure when preparing a Library item:
+## 2. Recommended publication template
 
 | Field | What to enter |
 | --- | --- |
@@ -22,67 +21,97 @@ Use this simple structure when preparing a Library item:
 | Audience | Who may access it |
 | Status | Draft, in review, approved, published or archived |
 | Chapters | Ordered chapter titles |
-| Content blocks | Paragraph, heading, quote, Scripture reference, source reference, image, list or callout |
+| Content blocks | Paragraphs, headings, quotations, references, images, lists or callouts |
 | Revision note | What changed in this version |
 
 A publication is not visible as approved material until it has passed the required review and publishing process.
 
-## 3. Course template
-
-Use this structure for each learning programme:
+## 3. Recommended course and lesson template
 
 | Level | Required fields |
 | --- | --- |
-| Course | Title, short description, audience, level, delivery mode and estimated time |
-| Module | A short title and position in the course |
-| Lesson | Title, short objective, estimated time and ordered content |
-| Activity | Optional reading prompt, discussion, reflection or quiz |
-| Library links | Select the relevant published publication revision(s) |
+| Course | Title, summary, audience, level, delivery mode and estimated time |
+| Module | Short title and position in the course |
+| Lesson | Title, learning objective, estimated time and ordered content blocks |
+| Resource links | Relevant Library publication and chapter |
+| Activities | Optional reflection, discussion prompt, practice task or knowledge check |
+| FAQs | Questions and answers supplied by the course provider |
+| Feedback prompt | Optional learner feedback question |
+| Completion rule | What the learner must do before marking the lesson complete |
 
-Keep each lesson focused on one learning objective. Prefer short lessons and clear next steps.
+Keep each lesson focused on one objective. Prefer a readable sequence of short sections instead of one very long page of text.
 
-## 4. How a course connects to the Library
+## 4. Lesson content blocks
 
-1. An authorised editor creates a publication in the Study Library.
-2. The publication is reviewed and an approved revision is published.
-3. A course author selects that published revision as supporting reading.
-4. The learner opens the publication directly from the course.
-5. The learner returns to the same course and continues the next lesson.
+Authors can arrange these blocks in the order that best supports the lesson:
 
-The course should reference a fixed publication revision when released. If the publication is later updated, an existing course release should not silently change underneath learners; the course owner can choose whether to link the newer revision in a future course release.
+| Block | Purpose |
+| --- | --- |
+| Text / heading | Explain the topic in clear sections |
+| Callout | Highlight an important point or instruction |
+| Quotation | Display a short quotation with its source |
+| Study Library reading | Link to a publication and optional chapter |
+| Video | Display an approved uploaded video next to the relevant explanation |
+| FAQ | Answer common questions prepared by the course provider |
+| Activity | Give the learner a reflection or practical task |
+| Knowledge check | Ask a question and provide an explanation |
+| Feedback | Ask whether the lesson was clear or useful |
 
-## 5. Learner navigation
+A video block should store the approved media asset reference, title and optional description. The actual video file belongs in managed file/object storage; the database should store its metadata and reference, not the binary video.
 
-Keep the main navigation to four familiar choices:
+## 5. How Library links should work
 
-- **Home** — a simple starting point and links to key areas.
-- **Study Library** — search and read publications.
-- **Courses** — browse and follow learning programmes.
-- **My Learning** — continue a course and see progress.
+1. An authorised editor creates and reviews a publication in the Study Library.
+2. The publisher releases an approved publication revision.
+3. The course author selects that publication and, optionally, a chapter for a lesson.
+4. The learner opens the reading view from inside the lesson.
+5. The learner closes the reading view and returns to the same lesson and position.
 
-Inside a course, show its modules, lessons, progress and related Library reading. Inside a publication, show its chapter list and a clear return path.
+When real publishing is introduced, the course release should pin a specific publication revision. A new edition must not silently change a course that is already in use. The course owner can choose to update the reading link in a later reviewed course release.
 
-## 6. Authoring and approval
+**Backend decision:** a separate Library backend is not needed just to build or test the learner experience. For the preview, the course can reference a Library item by its stable ID. Once approved content and publishing are introduced, publications and revisions should be stored in the application backend, while lessons store publication/revision/chapter references. The course should not duplicate the book text.
 
-The first author workflow should remain simple:
+## 6. Learner progress and feedback
+
+The preview demonstrates:
+- Lesson completion and course progress.
+- Reflection responses saved in the current browser.
+- A helpful / needs-more-explanation response and an optional comment.
+- A provider-facing preview of feedback records in the same browser.
+
+This is intentionally not yet shared reporting. For real learner accounts, store enrolment, lesson completion, activity submissions and feedback on the server, linked to the learner and course release. Apply role and course access checks on every server request. Show providers only the feedback they are authorised to review.
+
+Do not ask learners to enter sensitive pastoral or personal information in ordinary lesson feedback. Make feedback prompts specific to lesson clarity and learning support.
+
+## 7. FAQs and review of common questions
+
+Start with provider-authored FAQs inside each lesson. This gives learners reliable answers in the context where the question occurs.
+
+A later release may help providers identify repeated questions by grouping learner feedback and unanswered questions. This should be a moderated workflow: a provider reviews a suggested question and answer before publishing it to the course. Do not publish learner comments automatically as official answers.
+
+## 8. Authoring and approval
+
+Keep the author workflow straightforward:
 
 **Draft → Submit for review → Approved → Published**
 
-Authors prepare content. Reviewers check it. Publishers release approved revisions. Keep an audit trail of who changed, reviewed and published each revision. Do not allow the same unauthorised user to bypass these checks through a direct API request.
+Authors prepare content. Reviewers check the material and its sources. Publishers release approved revisions. Keep an audit trail of who changed, reviewed and published each revision. Server-side permissions must prevent users from bypassing this process through direct API requests.
 
-## 7. Content quality checklist
+## 9. Quality checklist
 
 Before publishing, confirm:
+- The course objective and lesson objective are clear.
+- Lessons are in a logical order and are not unnecessarily long.
+- Linked Library items point to the intended approved revision and chapter.
+- Video and other media have permission for use and are accessible.
+- FAQs are accurate and supplied or approved by the course provider.
+- Activities and knowledge checks align with the lesson objective.
+- Feedback asks only for useful learning feedback.
+- The content is comfortable to read on a phone and desktop.
+- The required review and approval steps are complete.
 
-- The title and summary are accurate.
-- The audience and access level are correct.
-- Chapters and lessons are in a logical order.
-- All source references are complete and checked.
-- Linked Library resources point to the intended published revision.
-- Images and other materials have permission for use.
-- The content has the required review and approval.
-- The learner can read it comfortably on a phone and desktop.
+## 10. Demonstration content and current limitations
 
-## 8. Demonstration content
+Current sample publications, lessons, questions and course titles are fictional interface examples only. They are not approved Church teaching.
 
-Current sample publications and courses in the application are fictional interface examples only. They are not approved Church teaching and must be replaced with authorised content before public learning use.
+The current preview stores completion, reflections and feedback in the learner's browser. It does not yet provide account-based progress, shared facilitator reporting, content editing, media uploads or authenticated publishing. Those require the backend, managed media storage, authentication and role permissions.
