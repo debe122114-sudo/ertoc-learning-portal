@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-type Page = "home" | "library" | "courses" | "dashboard" | "publication" | "course" | "lesson" | "workspace";
+type Page = "home" | "library" | "courses" | "dashboard" | "publication" | "course" | "lesson" | "studio" | "workspace";
 type Publication = {
   id: string;
   title: string;
@@ -241,6 +241,13 @@ function getMissingPrerequisiteTitles(course: Course, lesson: Lesson, completed:
 
 export default function Home() {
   const [page, setPage] = useState<Page>("home");
+  // Private in-memory copy: the Content Studio demo never writes to the database or localStorage.
+  const [studioCourses, setStudioCourses] = useState<Course[]>(() => JSON.parse(JSON.stringify(courses)) as Course[]);
+  const [studioCourseId, setStudioCourseId] = useState(courses[0].id);
+  const [studioLessonId, setStudioLessonId] = useState("study-references");
+  const [studioSelectedBlockId, setStudioSelectedBlockId] = useState("references-text");
+  const [studioAddBlockType, setStudioAddBlockType] = useState("");
+  const [studioPreviewVisible, setStudioPreviewVisible] = useState(true);
   const [query, setQuery] = useState("");
   const [publicationId, setPublicationId] = useState(publications[0].id);
   const [courseId, setCourseId] = useState(courses[0].id);
@@ -286,7 +293,11 @@ export default function Home() {
   }, [progressData, storageReady]);
 
   const publication = publications.find((item) => item.id === publicationId) ?? publications[0];
-  const course = courses.find((item) => item.id === courseId) ?? courses[0];
+  const course = studioCourses.find((item) => item.id === courseId) ?? studioCourses[0];
+  const studioCourse = studioCourses.find((item) => item.id === studioCourseId) ?? studioCourses[0];
+  const studioLessons = useMemo(() => getCourseLessons(studioCourse), [studioCourse]);
+  const studioLesson = studioLessons.find((item) => item.id === studioLessonId) ?? studioLessons[0];
+  const studioSelectedBlock = studioLesson?.blocks.find((item) => item.id === studioSelectedBlockId) ?? studioLesson?.blocks[0];
   const lessons = useMemo(() => getCourseLessons(course), [course]);
   const currentLesson = lessons[lessonIndex] ?? lessons[0];
   const activeLessonId = currentLesson?.id ?? "no-lesson";
@@ -299,13 +310,118 @@ export default function Home() {
   const completedCount = lessons.filter((item) => progressData.completed.includes(course.id + ":" + item.id)).length;
   const viewedCount = lessons.filter((item) => progressData.viewed.includes(course.id + ":" + item.id)).length;
   const progress = lessons.length ? Math.round((completedCount / lessons.length) * 100) : 0;
-  const allLessons = courses.flatMap((item) => getCourseLessons(item).map((lesson) => ({ courseId: item.id, lessonId: lesson.id })));
+  const allLessons = studioCourses.flatMap((item) => getCourseLessons(item).map((lesson) => ({ courseId: item.id, lessonId: lesson.id })));
   const overallCompleted = allLessons.filter((item) => progressData.completed.includes(item.courseId + ":" + item.lessonId)).length;
   const overallProgress = allLessons.length ? Math.round((overallCompleted / allLessons.length) * 100) : 0;
   const filteredPublications = publications.filter((item) => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase()));
-  const filteredCourses = courses.filter((item) => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase()));
+  const filteredCourses = studioCourses.filter((item) => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase()));
   const readingPublication = readingPanel ? publications.find((item) => item.id === readingPanel.publicationId) : null;
   const readingChapter = readingPublication?.chapters[readingPanel?.chapterIndex ?? 0];
+
+  function updateStudioCourse(patch: Partial<Course>) {
+    setStudioCourses((items) => items.map((item) => item.id === studioCourseId ? { ...item, ...patch } : item));
+  }
+
+  function updateStudioLesson(patch: Partial<Lesson>) {
+    if (!studioLesson) return;
+    setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({
+      ...item,
+      modules: item.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => lesson.id === studioLesson.id ? { ...lesson, ...patch } : lesson),
+      })),
+    })));
+  }
+
+  function updateStudioBlock(blockId: string, update: (block: LessonBlock) => LessonBlock) {
+    if (!studioLesson) return;
+    setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({
+      ...item,
+      modules: item.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lesson) => lesson.id === studioLesson.id ? {
+          ...lesson, blocks: lesson.blocks.map((block) => block.id === blockId ? update(block) : block),
+        } : lesson),
+      })),
+    })));
+  }
+
+  function patchSelectedStudioBlock(patch: Record<string, unknown>) {
+    if (studioSelectedBlock) updateStudioBlock(studioSelectedBlock.id, (block) => ({ ...block, ...patch }) as LessonBlock);
+  }
+
+  function addStudioBlock(type: string) {
+    if (!studioLesson) return;
+    const id = "demo-" + type + "-" + Date.now();
+    let block: LessonBlock;
+    switch (type) {
+      case "text": block = { id, type: "text", heading: "New section", body: "Add the teaching text for this section." }; break;
+      case "list": block = { id, type: "list", heading: "Key points", items: ["First point", "Second point"] }; break;
+      case "table": block = { id, type: "table", heading: "Comparison", headers: ["Item", "Description"], rows: [["Example", "Add details here"]] }; break;
+      case "callout": block = { id, type: "callout", label: "Remember", body: "Add an important note for learners." }; break;
+      case "quote": block = { id, type: "quote", body: "Add a quotation.", source: "Source or attribution" }; break;
+      case "scripture": block = { id, type: "scripture", reference: "Reference to be verified", text: "Add an approved excerpt or reference note." }; break;
+      case "source": block = { id, type: "source", heading: "Sources and bibliography", entries: ["Add a verified source"] }; break;
+      case "image": case "diagram": case "audio": case "document":
+        block = { id, type: "media", mediaType: type, title: type === "image" ? "Supporting image" : type === "diagram" ? "Study diagram" : type === "audio" ? "Audio explanation" : "Downloadable document", description: "Describe this supporting resource." };
+        break;
+      case "video": block = { id, type: "video", title: "Supporting video", description: "Describe what the video teaches or demonstrates." }; break;
+      case "reading": block = { id, type: "reading", publicationId: publications[0].id, chapterIndex: 0, note: "Explain why this Library reading is relevant." }; break;
+      case "faq": block = { id, type: "faq", items: [{ question: "What should learners know?", answer: "Add a clear answer." }] }; break;
+      case "activity": block = { id, type: "activity", title: "Personal reflection", prompt: "What stood out to you?", instructions: "Write a short private note." }; break;
+      case "question": block = { id, type: "question", question: "Add a question for learners to consider." }; break;
+      case "quiz": block = { id, type: "quiz", question: "Add a knowledge-check question.", options: [{ id: "option-1", label: "First answer" }, { id: "option-2", label: "Second answer" }], correctOptionId: "option-1", explanation: "Explain why the correct answer is right." }; break;
+      case "summary": block = { id, type: "summary", title: "Lesson summary", keyPoints: ["First key point", "Second key point"], furtherReading: "Add further reading." }; break;
+      default: return;
+    }
+    updateStudioLesson({ blocks: [...studioLesson.blocks, block] });
+    setStudioSelectedBlockId(id);
+    setStudioAddBlockType("");
+  }
+
+  function moveStudioBlock(index: number, offset: number) {
+    if (!studioLesson) return;
+    const next = index + offset;
+    if (next < 0 || next >= studioLesson.blocks.length) return;
+    const blocks = [...studioLesson.blocks];
+    [blocks[index], blocks[next]] = [blocks[next], blocks[index]];
+    updateStudioLesson({ blocks });
+  }
+
+  function removeStudioBlock(blockId: string) {
+    if (!studioLesson) return;
+    const remaining = studioLesson.blocks.filter((block) => block.id !== blockId);
+    updateStudioLesson({ blocks: remaining });
+    setStudioSelectedBlockId(remaining[0]?.id ?? "");
+  }
+
+  function addStudioLesson() {
+    const id = "demo-lesson-" + Date.now();
+    const lesson: Lesson = { id, title: "New sample lesson", objective: "Describe what learners should understand by the end of this lesson.", estimatedMinutes: 10, blocks: [{ id: id + "-intro", type: "text", heading: "Introduction", body: "Start writing your lesson content here." }] };
+    const moduleIndex = studioLesson?.moduleIndex ?? 0;
+    setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({ ...item, modules: item.modules.map((module, index) => index === moduleIndex ? { ...module, lessons: [...module.lessons, lesson] } : module) })));
+    setStudioLessonId(id); setStudioSelectedBlockId(id + "-intro"); setLessonIndex(studioLessons.length); setCourseId(studioCourseId);
+  }
+
+  function addStudioModule() {
+    const id = "demo-lesson-" + Date.now();
+    const lesson: Lesson = { id, title: "First lesson", objective: "Describe the learning objective for this module.", estimatedMinutes: 10, blocks: [{ id: id + "-intro", type: "text", heading: "Introduction", body: "Add the first teaching section." }] };
+    setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({ ...item, modules: [...item.modules, { title: "New sample module", lessons: [lesson] }] })));
+    setStudioLessonId(id); setStudioSelectedBlockId(id + "-intro"); setLessonIndex(studioLessons.length); setCourseId(studioCourseId);
+  }
+
+  function resetStudioDemo() {
+    setStudioCourses(JSON.parse(JSON.stringify(courses)) as Course[]);
+    setStudioCourseId(courses[0].id); setStudioLessonId("study-references");
+    setStudioSelectedBlockId("references-text"); setStudioAddBlockType("");
+    setCourseId(courses[0].id); setLessonIndex(1);
+  }
+
+  function studioField(label: string, value: string, onChange: (nextValue: string) => void, multiline = false, placeholder = "") {
+    return <label className="studio-field"><span>{label}</span>{multiline
+      ? <textarea value={value} onChange={(event) => onChange(event.target.value)} rows={4} placeholder={placeholder} />
+      : <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />}</label>;
+  }
 
   function openCourse(id: string) {
     setCourseId(id);
@@ -484,7 +600,7 @@ export default function Home() {
           <span className="brand-mark">E</span><span>ERToc<small>Learning Portal</small></span>
         </a>
         <nav className="nav" aria-label="Main navigation">
-          {([["home", "Home"], ["library", "Study Library"], ["courses", "Courses"], ["dashboard", "My Learning"], ["workspace", "For authors"]] as [Page, string][]).map(([id, label]) => <button key={id} className={page === id || (page === "publication" && id === "library") || (["course", "lesson"].includes(page) && id === "courses") ? "active" : ""} onClick={() => setPage(id)}>{label}</button>)}
+          {([["home", "Home"], ["library", "Study Library"], ["courses", "Courses"], ["dashboard", "My Learning"], ["studio", "Content Studio"], ["workspace", "Learning review"]] as [Page, string][]).map(([id, label]) => <button key={id} className={page === id || (page === "publication" && id === "library") || (["course", "lesson"].includes(page) && id === "courses") ? "active" : ""} onClick={() => { setPage(id); if (id === "studio") { setCourseId(studioCourseId); setLessonIndex(Math.max(0, studioLessons.findIndex((item) => item.id === studioLessonId))); } }}>{label}</button>)}
         </nav>
       </div></header>
       <main>
@@ -601,7 +717,125 @@ export default function Home() {
             </article>
           </div>
         </>}
-        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>Continue a study and see your saved lesson completion. This preview saves progress and notes in this browser only.</p></div><div className="stat-grid"><div className="stat"><strong>{courses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{progressData.viewed.length}</strong><span>Lessons viewed</span></div><div className="stat"><strong>{overallCompleted}</strong><span>Lessons completed</span></div><div className="stat"><strong>{progressData.passed.length}</strong><span>Checks passed</span></div></div><div className="reader-meta">{overallProgress}% of all sample lessons completed. Viewed, completed and passed are tracked separately.</div><div className="surface">{courses.map((item) => { const itemLessons = getCourseLessons(item); const itemCompleted = itemLessons.filter((lesson) => progressData.completed.includes(item.id + ":" + lesson.id)).length; const itemProgress = itemLessons.length ? Math.round(itemCompleted / itemLessons.length * 100) : 0; return <div className="dashboard-course" key={item.id}><div className="course-row"><div><strong>{item.title}</strong><small>{itemCompleted} of {itemLessons.length} lessons · {item.duration}</small></div><button className="btn secondary" onClick={() => continueCourse(item.id)}>Continue</button></div><div className="progress-track"><span style={{ width: itemProgress + "%" }} /></div></div>; })}</div></>}
+        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>Continue a study and see your saved lesson completion. This preview saves progress and notes in this browser only.</p></div><div className="stat-grid"><div className="stat"><strong>{studioCourses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{progressData.viewed.length}</strong><span>Lessons viewed</span></div><div className="stat"><strong>{overallCompleted}</strong><span>Lessons completed</span></div><div className="stat"><strong>{progressData.passed.length}</strong><span>Checks passed</span></div></div><div className="reader-meta">{overallProgress}% of all sample lessons completed. Viewed, completed and passed are tracked separately.</div><div className="surface">{studioCourses.map((item) => { const itemLessons = getCourseLessons(item); const itemCompleted = itemLessons.filter((lesson) => progressData.completed.includes(item.id + ":" + lesson.id)).length; const itemProgress = itemLessons.length ? Math.round(itemCompleted / itemLessons.length * 100) : 0; return <div className="dashboard-course" key={item.id}><div className="course-row"><div><strong>{item.title}</strong><small>{itemCompleted} of {itemLessons.length} lessons · {item.duration}</small></div><button className="btn secondary" onClick={() => continueCourse(item.id)}>Continue</button></div><div className="progress-track"><span style={{ width: itemProgress + "%" }} /></div></div>; })}</div></>}
+        {page === "studio" && studioLesson && <>
+          <div className="page-head">
+            <div className="eyebrow">Author workspace · demonstration</div>
+            <h1 className="page-title">Content Studio</h1>
+            <p>Prepare a sample course, organise lesson blocks and preview the exact learner presentation. Changes are temporary and stay in this browser tab.</p>
+          </div>
+          <div className="studio-notice"><strong>Demo workspace only.</strong> This is not connected to a database or publishing service. Local files are previewed in this browser and are not uploaded or stored on the server.</div>
+          <div className="studio-toolbar">
+            <label className="studio-field studio-course-picker"><span>Working course</span><select value={studioCourseId} onChange={(event) => {
+              const nextId = event.target.value;
+              const nextCourse = studioCourses.find((item) => item.id === nextId) ?? studioCourses[0];
+              const first = getCourseLessons(nextCourse)[0];
+              setStudioCourseId(nextId); setStudioLessonId(first?.id ?? ""); setStudioSelectedBlockId(first?.blocks[0]?.id ?? "");
+              setCourseId(nextId); setLessonIndex(0);
+            }}>{studioCourses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+            <div className="studio-toolbar-actions"><span className="pill">Sample draft · Not published</span><button className="btn secondary" onClick={resetStudioDemo}>Reset demo content</button></div>
+          </div>
+          <div className="studio-layout">
+            <aside className="surface studio-outline">
+              <div className="studio-section-heading"><div><div className="kicker">Structure</div><h2>Course outline</h2></div><span className="reader-meta">{studioLessons.length} lessons</span></div>
+              <div className="studio-course-summary">
+                {studioField("Course title", studioCourse.title, (value) => updateStudioCourse({ title: value }))}
+                {studioField("Course description", studioCourse.description, (value) => updateStudioCourse({ description: value }), true)}
+              </div>
+              {studioCourse.modules.map((module, moduleIndex) => <section className="studio-module" key={moduleIndex}>
+                <div className="studio-module-title"><span>Module {moduleIndex + 1}</span><strong>{module.title}</strong></div>
+                {module.lessons.map((item) => <button key={item.id} className={"studio-outline-lesson " + (item.id === studioLesson.id ? "active" : "")} onClick={() => {
+                  setStudioLessonId(item.id); setStudioSelectedBlockId(item.blocks[0]?.id ?? "");
+                  setCourseId(studioCourseId); setLessonIndex(studioLessons.findIndex((lesson) => lesson.id === item.id));
+                }}><span>{item.title}</span><small>{item.blocks.length} content blocks</small></button>)}
+                {moduleIndex === (studioLesson.moduleIndex ?? 0) && <button className="studio-add-lesson" onClick={addStudioLesson}>+ Add lesson to this module</button>}
+              </section>)}
+              <button className="btn secondary studio-add-module" onClick={addStudioModule}>+ Add module</button>
+            </aside>
+
+            <section className="surface studio-editor">
+              <div className="studio-section-heading"><div><div className="kicker">Lesson setup</div><h2>Edit lesson</h2></div><span className="pill">Draft</span></div>
+              {studioField("Lesson title", studioLesson.title, (value) => updateStudioLesson({ title: value }))}
+              {studioField("Learning objective", studioLesson.objective, (value) => updateStudioLesson({ objective: value }), true)}
+              <div className="studio-small-fields">
+                <label className="studio-field"><span>Estimated minutes</span><input type="number" min="1" max="600" value={studioLesson.estimatedMinutes} onChange={(event) => updateStudioLesson({ estimatedMinutes: Math.max(1, Number(event.target.value) || 1) })} /></label>
+                <label className="studio-field"><span>Completion preset</span><select value={studioLesson.completionMode ?? "confirm"} onChange={(event) => updateStudioLesson({ completionMode: event.target.value as "confirm" | "confirm-and-pass" })}><option value="confirm">Reading + confirmation</option><option value="confirm-and-pass">Confirmation + pass lesson check</option></select></label>
+              </div>
+              <div className="studio-block-manager">
+                <div className="studio-section-heading studio-block-heading"><div><div className="kicker">Lesson builder</div><h2>Content blocks</h2><p className="reader-meta">Select a block to edit it. Use the arrows to change the learner reading order.</p></div></div>
+                <div className="studio-block-add"><select aria-label="Choose a content block to add" value={studioAddBlockType} onChange={(event) => { const value = event.target.value; if (value) addStudioBlock(value); }}>
+                  <option value="">+ Add a content block…</option>
+                  <optgroup label="Teaching"><option value="text">Heading and paragraphs</option><option value="list">List</option><option value="table">Table</option><option value="callout">Callout</option></optgroup>
+                  <optgroup label="Scripture and sources"><option value="scripture">Scripture reference</option><option value="quote">Quotation</option><option value="source">Bibliography / source list</option></optgroup>
+                  <optgroup label="Media"><option value="image">Image</option><option value="diagram">Diagram</option><option value="video">Video</option><option value="audio">Audio</option><option value="document">Downloadable document</option></optgroup>
+                  <optgroup label="Reading"><option value="reading">Study Library reading</option></optgroup>
+                  <optgroup label="Interaction"><option value="activity">Private reflection activity</option><option value="question">Question</option><option value="faq">FAQ</option><option value="quiz">Knowledge check</option></optgroup>
+                  <optgroup label="Summary"><option value="summary">Key points and further reading</option></optgroup>
+                </select></div>
+                <div className="studio-block-builder">
+                  <div className="studio-block-list">
+                    {studioLesson.blocks.map((block, index) => <div className={"studio-block-row " + (block.id === (studioSelectedBlock?.id ?? "") ? "active" : "")} key={block.id}>
+                      <button className="studio-block-select" onClick={() => setStudioSelectedBlockId(block.id)}><span className="studio-block-number">{index + 1}</span><span>
+                        <strong>{block.type === "media" ? block.mediaType : block.type}</strong>
+                        <small>{block.type === "text" ? block.heading || "Text section" : block.type === "media" || block.type === "video" ? block.title : block.type === "reading" ? "Study Library link" : block.type === "callout" ? block.label : block.type === "quiz" || block.type === "question" ? block.question : block.type === "summary" || block.type === "activity" ? block.title : block.type === "quote" ? block.source : block.type === "scripture" ? block.reference : block.type === "list" || block.type === "table" || block.type === "source" ? block.heading : "Frequently asked questions"}</small>
+                      </span></button>
+                      <div className="studio-block-order"><button title="Move block up" aria-label="Move block up" disabled={index===0} onClick={() => moveStudioBlock(index,-1)}>↑</button><button title="Move block down" aria-label="Move block down" disabled={index===studioLesson.blocks.length-1} onClick={() => moveStudioBlock(index,1)}>↓</button></div>
+                    </div>)}
+                    {studioLesson.blocks.length === 0 && <div className="empty">No content blocks yet. Add one above to start building the lesson.</div>}
+                  </div>
+                  <div className="studio-block-edit">
+                    {studioSelectedBlock ? <>
+                      <div className="studio-section-heading"><div><div className="kicker">Selected block</div><h3>{studioSelectedBlock.type === "media" ? studioSelectedBlock.mediaType : studioSelectedBlock.type}</h3></div><button className="studio-delete" onClick={() => removeStudioBlock(studioSelectedBlock.id)}>Remove</button></div>
+                      {studioSelectedBlock.type === "text" && <>{studioField("Heading",studioSelectedBlock.heading??"",value=>patchSelectedStudioBlock({heading:value}))}{studioField("Paragraph text",studioSelectedBlock.body,value=>patchSelectedStudioBlock({body:value}),true)}</>}
+                      {studioSelectedBlock.type === "list" && <>{studioField("Heading",studioSelectedBlock.heading,value=>patchSelectedStudioBlock({heading:value}))}{studioField("List items · one per line",studioSelectedBlock.items.join("\n"),value=>patchSelectedStudioBlock({items:value.split("\n").filter(x=>x.trim())}),true)}</>}
+                      {studioSelectedBlock.type === "table" && <>{studioField("Heading",studioSelectedBlock.heading,value=>patchSelectedStudioBlock({heading:value}))}{studioField("Column headings · comma separated",studioSelectedBlock.headers.join(", "),value=>patchSelectedStudioBlock({headers:value.split(",").map(x=>x.trim())}))}{studioField("Rows · one per line, cells separated by |",studioSelectedBlock.rows.map(row=>row.join(" | ")).join("\n"),value=>patchSelectedStudioBlock({rows:value.split("\n").filter(x=>x.trim()).map(row=>row.split("|").map(x=>x.trim()))}),true)}</>}
+                      {studioSelectedBlock.type === "callout" && <>{studioField("Callout label",studioSelectedBlock.label,value=>patchSelectedStudioBlock({label:value}))}{studioField("Message",studioSelectedBlock.body,value=>patchSelectedStudioBlock({body:value}),true)}</>}
+                      {studioSelectedBlock.type === "quote" && <>{studioField("Quotation",studioSelectedBlock.body,value=>patchSelectedStudioBlock({body:value}),true)}{studioField("Source / attribution",studioSelectedBlock.source,value=>patchSelectedStudioBlock({source:value}))}</>}
+                      {studioSelectedBlock.type === "scripture" && <>{studioField("Reference",studioSelectedBlock.reference,value=>patchSelectedStudioBlock({reference:value}))}{studioField("Text or reference note",studioSelectedBlock.text,value=>patchSelectedStudioBlock({text:value}),true)}</>}
+                      {studioSelectedBlock.type === "source" && <>{studioField("Heading",studioSelectedBlock.heading,value=>patchSelectedStudioBlock({heading:value}))}{studioField("Source entries · one per line",studioSelectedBlock.entries.join("\n"),value=>patchSelectedStudioBlock({entries:value.split("\n").filter(x=>x.trim())}),true)}</>}
+                      {studioSelectedBlock.type === "media" && <>
+                        <label className="studio-field"><span>Media type</span><select value={studioSelectedBlock.mediaType} onChange={event=>patchSelectedStudioBlock({mediaType:event.target.value})}><option value="image">Image</option><option value="diagram">Diagram</option><option value="audio">Audio</option><option value="document">Document</option></select></label>
+                        {studioField("Title",studioSelectedBlock.title,value=>patchSelectedStudioBlock({title:value}))}{studioField("Description / caption",studioSelectedBlock.description,value=>patchSelectedStudioBlock({description:value}),true)}
+                        {studioField("Asset URL (optional)",studioSelectedBlock.assetUrl??"",value=>patchSelectedStudioBlock({assetUrl:value}),false,"https://…")}
+                        <label className="studio-field"><span>Choose a local file for this preview</span><input type="file" accept={studioSelectedBlock.mediaType==="image"||studioSelectedBlock.mediaType==="diagram"?"image/*":studioSelectedBlock.mediaType==="audio"?"audio/*":".pdf,.doc,.docx,.ppt,.pptx"} onChange={event=>{const file=event.target.files?.[0];if(file)patchSelectedStudioBlock({assetUrl:URL.createObjectURL(file)});}} /></label>
+                        {studioSelectedBlock.assetUrl && <button className="btn secondary" onClick={()=>patchSelectedStudioBlock({assetUrl:undefined})}>Remove attached preview file</button>}
+                        <p className="studio-help">Files are previewed locally in this tab. They are not uploaded to Azure or saved in the project.</p>
+                      </>}
+                      {studioSelectedBlock.type === "video" && <>
+                        {studioField("Video title",studioSelectedBlock.title,value=>patchSelectedStudioBlock({title:value}))}{studioField("Description",studioSelectedBlock.description,value=>patchSelectedStudioBlock({description:value}),true)}
+                        {studioField("Video URL (optional)",studioSelectedBlock.assetUrl??"",value=>patchSelectedStudioBlock({assetUrl:value}),false,"https://…")}
+                        <label className="studio-field"><span>Choose a local video for this preview</span><input type="file" accept="video/*" onChange={event=>{const file=event.target.files?.[0];if(file)patchSelectedStudioBlock({assetUrl:URL.createObjectURL(file)});}} /></label>
+                        {studioSelectedBlock.assetUrl && <button className="btn secondary" onClick={()=>patchSelectedStudioBlock({assetUrl:undefined})}>Remove attached preview file</button>}
+                        <p className="studio-help">Local videos are not uploaded or retained after you close or refresh this preview.</p>
+                      </>}
+                      {studioSelectedBlock.type === "reading" && <>
+                        <label className="studio-field"><span>Study Library publication</span><select value={studioSelectedBlock.publicationId} onChange={event=>patchSelectedStudioBlock({publicationId:event.target.value,chapterIndex:0})}>{publications.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+                        {studioField("Chapter number (starting at 1)",String((studioSelectedBlock.chapterIndex??0)+1),value=>patchSelectedStudioBlock({chapterIndex:Math.max(0,Number(value||1)-1)}))}
+                        {studioField("Why this reading is relevant",studioSelectedBlock.note,value=>patchSelectedStudioBlock({note:value}),true)}
+                      </>}
+                      {studioSelectedBlock.type === "faq" && studioField("Question and answer · one per line, separated by |",studioSelectedBlock.items.map(item=>item.question+" | "+item.answer).join("\n"),value=>patchSelectedStudioBlock({items:value.split("\n").filter(x=>x.trim()).map(line=>{const [question,...answer]=line.split("|");return {question:question.trim(),answer:answer.join("|").trim()};})}),true)}
+                      {studioSelectedBlock.type === "activity" && <>{studioField("Activity title",studioSelectedBlock.title,value=>patchSelectedStudioBlock({title:value}))}{studioField("Reflection prompt",studioSelectedBlock.prompt,value=>patchSelectedStudioBlock({prompt:value}),true)}{studioField("Instructions",studioSelectedBlock.instructions,value=>patchSelectedStudioBlock({instructions:value}),true)}</>}
+                      {studioSelectedBlock.type === "question" && studioField("Question",studioSelectedBlock.question,value=>patchSelectedStudioBlock({question:value}),true)}
+                      {studioSelectedBlock.type === "quiz" && <>{studioField("Question",studioSelectedBlock.question,value=>patchSelectedStudioBlock({question:value}),true)}{studioField("Answer options · one per line as ID | answer",studioSelectedBlock.options.map(item=>item.id+" | "+item.label).join("\n"),value=>patchSelectedStudioBlock({options:value.split("\n").filter(x=>x.trim()).map((line,index)=>{const [id,...label]=line.split("|");return {id:id.trim()||"option-"+(index+1),label:label.join("|").trim()};})}),true)}{studioField("Correct option ID",studioSelectedBlock.correctOptionId,value=>patchSelectedStudioBlock({correctOptionId:value}))}{studioField("Answer explanation",studioSelectedBlock.explanation,value=>patchSelectedStudioBlock({explanation:value}),true)}</>}
+                      {studioSelectedBlock.type === "summary" && <>{studioField("Summary heading",studioSelectedBlock.title,value=>patchSelectedStudioBlock({title:value}))}{studioField("Key points · one per line",studioSelectedBlock.keyPoints.join("\n"),value=>patchSelectedStudioBlock({keyPoints:value.split("\n").filter(x=>x.trim())}),true)}{studioField("Further reading (optional)",studioSelectedBlock.furtherReading??"",value=>patchSelectedStudioBlock({furtherReading:value}))}</>}
+                    </> : <div className="empty">Select a block or add a new one to begin editing.</div>}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="studio-preview-panel">
+              <div className="studio-preview-heading"><div><div className="kicker">Student view</div><h2>Live lesson preview</h2></div><button className="text-link" onClick={()=>setStudioPreviewVisible(value=>!value)}>{studioPreviewVisible?"Hide preview":"Show preview"}</button></div>
+              {studioPreviewVisible && <article className="reader lesson-reader studio-reader-preview">
+                <span className="pill">Learner preview · not published</span>
+                <div className="reader-meta" style={{marginTop:14}}>{studioCourse.title} · About {studioLesson.estimatedMinutes} minutes</div>
+                <h1>{studioLesson.title}</h1>
+                <div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{studioLesson.objective}</p></div>
+                <div className="lesson-content">{studioLesson.blocks.map(block=>renderBlock(block))}</div>
+              </article>}
+            </section>
+          </div>
+        </>}
         {page === "workspace" && <><div className="page-head"><div className="eyebrow">Course provider view</div><h1 className="page-title">Learning review</h1><p>A preview of the feedback a course provider could review to identify unclear lessons and common learner questions.</p></div><div className="notice">Preview data only: feedback shown here comes from this browser. A secure provider dashboard, shared reporting, learner identity controls and exports will be connected after backend and role-based access are implemented.</div><div className="stat-grid"><div className="stat"><strong>{progressData.feedback.length}</strong><span>Feedback responses on this browser</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "helpful").length}</strong><span>Marked helpful</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "not-yet").length}</strong><span>Needs more explanation</span></div></div><section className="surface"><div className="kicker">Learner feedback</div><h2 className="surface-title">Responses to review</h2>{progressData.feedback.length === 0 ? <div className="empty">No lesson feedback has been submitted in this browser yet. Learner responses will appear here in this preview.</div> : progressData.feedback.map((item) => <article className="feedback-record" key={item.id}><div className="course-row"><div><strong>{item.lessonTitle}</strong><small>{item.courseTitle} · {new Date(item.createdAt).toLocaleDateString()}</small></div><span className="pill">{item.rating === "helpful" ? "Helpful" : "Needs explanation"}</span></div>{item.comment ? <p>{item.comment}</p> : <p className="reader-meta">No additional comment supplied.</p>}</article>)}</section><section className="surface"><div className="kicker">Content template</div><h2 className="surface-title">What a lesson can contain</h2><div className="template-grid"><span>Lesson text and headings</span><span>Study Library links</span><span>Uploaded video slot</span><span>Frequently asked questions</span><span>Reflection activities</span><span>Knowledge checks</span><span>Learner feedback prompt</span><span>Completion tracking</span></div></section></>}
       </main>
       {readingPanel && readingPublication && readingChapter && <div className="reading-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReadingPanel(null); }}><section className="reading-panel" role="dialog" aria-modal="true" aria-labelledby="reading-panel-title"><div className="reading-panel-head"><div><div className="kicker">Study Library · Reading view</div><h2 id="reading-panel-title">{readingPublication.title}</h2><p className="reader-meta">{readingPublication.category} · Chapter {readingPanel.chapterIndex + 1} of {readingPublication.chapters.length}</p></div><button className="btn secondary" onClick={() => setReadingPanel(null)}>Return to lesson ✕</button></div><div className="reading-panel-body"><h3>{readingChapter.title}</h3><p>{readingChapter.body}</p><div className="reference">This is a fictional sample publication. Approved content will be displayed here in its published form.</div></div><div className="reading-panel-footer"><button className="btn secondary" disabled={readingPanel.chapterIndex === 0} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex - 1 } : previous)}>← Previous chapter</button><button className="btn secondary" disabled={readingPanel.chapterIndex >= readingPublication.chapters.length - 1} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex + 1 } : previous)}>Next chapter →</button></div></section></div>}
