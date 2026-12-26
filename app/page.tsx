@@ -12,14 +12,21 @@ type Publication = {
 };
 type LessonBlock =
   | { id: string; type: "text"; heading?: string; body: string }
+  | { id: string; type: "list"; heading: string; items: string[] }
+  | { id: string; type: "table"; heading: string; headers: string[]; rows: string[][] }
   | { id: string; type: "callout"; label: string; body: string }
   | { id: string; type: "quote"; body: string; source: string }
+  | { id: string; type: "scripture"; reference: string; text: string }
+  | { id: string; type: "source"; heading: string; entries: string[] }
+  | { id: string; type: "media"; mediaType: "image" | "diagram" | "audio" | "document"; title: string; description: string; assetUrl?: string }
   | { id: string; type: "reading"; publicationId: string; chapterIndex?: number; note: string }
   | { id: string; type: "video"; title: string; description: string; assetUrl?: string }
   | { id: string; type: "faq"; items: { question: string; answer: string }[] }
   | { id: string; type: "activity"; title: string; prompt: string; instructions: string }
-  | { id: string; type: "quiz"; question: string; options: { id: string; label: string }[]; correctOptionId: string; explanation: string };
-type Lesson = { id: string; title: string; objective: string; estimatedMinutes: number; blocks: LessonBlock[] };
+  | { id: string; type: "question"; question: string }
+  | { id: string; type: "quiz"; question: string; options: { id: string; label: string }[]; correctOptionId: string; explanation: string }
+  | { id: string; type: "summary"; title: string; keyPoints: string[]; furtherReading?: string };
+type Lesson = { id: string; title: string; objective: string; estimatedMinutes: number; prerequisiteIds?: string[]; completionMode?: "confirm" | "confirm-and-pass"; blocks: LessonBlock[] };
 type Course = {
   id: string;
   title: string;
@@ -27,6 +34,7 @@ type Course = {
   level: string;
   duration: string;
   publicationIds: string[];
+  navigationMode: "guided" | "open";
   modules: { title: string; lessons: Lesson[] }[];
 };
 type FeedbackRecord = {
@@ -40,13 +48,15 @@ type FeedbackRecord = {
   createdAt: string;
 };
 type SavedProgress = {
+  viewed: string[];
   completed: string[];
+  passed: string[];
   reflections: Record<string, string>;
   feedback: FeedbackRecord[];
 };
 
-const STORAGE_KEY = "ertoc-learning-preview-v2";
-const emptyProgress: SavedProgress = { completed: [], reflections: {}, feedback: [] };
+const STORAGE_KEY = "ertoc-learning-preview-v3";
+const emptyProgress: SavedProgress = { viewed: [], completed: [], passed: [], reflections: {}, feedback: [] };
 
 const publications: Publication[] = [
   {
@@ -78,6 +88,7 @@ const courses: Course[] = [
     level: "Foundation",
     duration: "45 minutes",
     publicationIds: ["study-guide"],
+    navigationMode: "guided",
     modules: [
       {
         title: "Starting the journey",
@@ -108,6 +119,16 @@ const courses: Course[] = [
             estimatedMinutes: 12,
             blocks: [
               { id: "references-text", type: "text", heading: "Read in context", body: "A lesson should provide the guidance needed for the current topic. A linked book or publication provides the fuller context, additional explanation and source material without copying the whole publication into the course." },
+              { id: "references-list", type: "list", heading: "A useful reading sequence", items: ["Start with the lesson explanation.", "Open the linked publication for its wider context.", "Return to the lesson and consider the key question."] },
+              { id: "references-table", type: "table", heading: "Choosing a supporting resource", headers: ["Resource", "Use"], rows: [["Book chapter", "Explore the full context"], ["Video", "See or hear an explanation"], ["Study note", "Record a question for later"]] },
+              { id: "references-scripture", type: "scripture", reference: "Sample reference · Chapter 1", text: "Placeholder for an approved Scripture quotation or passage excerpt. This sample is not an authoritative source." },
+              { id: "references-sources", type: "source", heading: "Example source notes", entries: ["Fictional publication reference, sample edition.", "Course provider note: replace this with a verified source before publication."] },
+              { id: "references-image", type: "media", mediaType: "image", title: "Illustrative image", description: "A replaceable image placeholder for a relevant illustration, photograph or visual source." },
+              { id: "references-diagram", type: "media", mediaType: "diagram", title: "Study diagram", description: "A replaceable diagram placeholder for a process, timeline or relationship." },
+              { id: "references-audio", type: "media", mediaType: "audio", title: "Audio explanation", description: "Audio playback can be connected when an approved audio asset is supplied." },
+              { id: "references-document", type: "media", mediaType: "document", title: "Downloadable study notes", description: "A placeholder for a PDF or other approved supporting document." },
+              { id: "references-question", type: "question", question: "What additional context would help you understand this topic more fully?" },
+              { id: "references-summary", type: "summary", title: "Key points from this lesson", keyPoints: ["The lesson provides the guided explanation.", "The Library supplies the fuller reading context.", "A learner can return to the same lesson after reading."], furtherReading: "Continue with the linked chapter in the Study Library." },
               { id: "references-reading", type: "reading", publicationId: "study-guide", chapterIndex: 1, note: "Open the sample chapter to see how a supporting book can sit alongside the lesson. Close the reading panel to return here." },
               { id: "references-quote", type: "quote", body: "A useful reference helps the learner explore a subject in greater depth without interrupting the main lesson.", source: "Fictional learning-design example" },
               { id: "references-activity", type: "activity", title: "Make a study note", prompt: "What additional context would you look for in a supporting book or reference?", instructions: "Write a short note in your own words. Your response is saved in this browser preview and is not sent to a facilitator." },
@@ -127,6 +148,8 @@ const courses: Course[] = [
             title: "A short review",
             objective: "Check your understanding and identify one useful next step.",
             estimatedMinutes: 10,
+            prerequisiteIds: ["study-references"],
+            completionMode: "confirm-and-pass",
             blocks: [
               { id: "review-text", type: "text", heading: "Bring the ideas together", body: "Review the main points from the earlier lessons. Consider which ideas were clear, which need more explanation and where a supporting publication could help." },
               { id: "review-activity", type: "activity", title: "Personal reflection", prompt: "What is one question you would like to explore further?", instructions: "Record a brief reflection. In a future release, an authorised facilitator may be able to review submitted responses when the course is configured for that purpose." },
@@ -147,6 +170,7 @@ const courses: Course[] = [
     level: "All learners",
     duration: "30 minutes",
     publicationIds: ["learning-handbook"],
+    navigationMode: "open",
     modules: [
       {
         title: "Build a study routine",
@@ -178,6 +202,14 @@ function getCourseLessons(course: Course) {
   );
 }
 
+function getMissingPrerequisiteTitles(course: Course, lesson: Lesson, completed: string[]) {
+  const allLessons = getCourseLessons(course);
+  return (lesson.prerequisiteIds ?? []).flatMap((id) => {
+    const prerequisite = allLessons.find((item) => item.id === id);
+    return prerequisite && !completed.includes(course.id + ":" + id) ? [prerequisite.title] : [];
+  });
+}
+
 export default function Home() {
   const [page, setPage] = useState<Page>("home");
   const [query, setQuery] = useState("");
@@ -192,6 +224,8 @@ export default function Home() {
   const [storageReady, setStorageReady] = useState(false);
   const [feedbackRating, setFeedbackRating] = useState<"" | "helpful" | "not-yet">("");
   const [feedbackComment, setFeedbackComment] = useState("");
+  const [accessMessage, setAccessMessage] = useState("");
+  const [completionMessage, setCompletionMessage] = useState("");
 
   useEffect(() => {
     try {
@@ -199,7 +233,9 @@ export default function Home() {
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<SavedProgress>;
         setProgressData({
+          viewed: Array.isArray(parsed.viewed) ? parsed.viewed : [],
           completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          passed: Array.isArray(parsed.passed) ? parsed.passed : [],
           reflections: parsed.reflections && typeof parsed.reflections === "object" ? parsed.reflections : {},
           feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
         });
@@ -225,7 +261,15 @@ export default function Home() {
   const lessons = useMemo(() => getCourseLessons(course), [course]);
   const currentLesson = lessons[lessonIndex] ?? lessons[0];
   const activeLessonId = currentLesson?.id ?? "no-lesson";
+  const currentLessonKey = course.id + ":" + activeLessonId;
+  const currentViewed = progressData.viewed.includes(currentLessonKey);
+  const currentCompleted = progressData.completed.includes(currentLessonKey);
+  const currentPassed = progressData.passed.includes(currentLessonKey);
+  const currentHasAssessment = currentLesson?.blocks.some((block) => block.type === "quiz") ?? false;
+  const currentMissingPrerequisites = currentLesson ? getMissingPrerequisiteTitles(course, currentLesson, progressData.completed) : [];
+  const currentNeedsPass = currentLesson?.completionMode === "confirm-and-pass";
   const completedCount = lessons.filter((item) => progressData.completed.includes(course.id + ":" + item.id)).length;
+  const viewedCount = lessons.filter((item) => progressData.viewed.includes(course.id + ":" + item.id)).length;
   const progress = lessons.length ? Math.round((completedCount / lessons.length) * 100) : 0;
   const allLessons = courses.flatMap((item) => getCourseLessons(item).map((lesson) => ({ courseId: item.id, lessonId: lesson.id })));
   const overallCompleted = allLessons.filter((item) => progressData.completed.includes(item.courseId + ":" + item.lessonId)).length;
@@ -239,42 +283,79 @@ export default function Home() {
     setCourseId(id);
     setLessonIndex(0);
     setAnswer("");
+    setAccessMessage("");
+    setCompletionMessage("");
     setPage("course");
   }
 
   function openLesson(id: string, lessonId: string) {
     const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
-    const selectedIndex = getCourseLessons(selectedCourse).findIndex((item) => item.id === lessonId);
+    const selectedLessons = getCourseLessons(selectedCourse);
+    const selectedIndex = selectedLessons.findIndex((item) => item.id === lessonId);
+    const selectedLesson = selectedLessons[selectedIndex];
+    if (!selectedLesson) return;
+    const missing = getMissingPrerequisiteTitles(selectedCourse, selectedLesson, progressData.completed);
+    if (missing.length) {
+      setAccessMessage("This lesson is available after you complete: " + missing.join(", ") + ".");
+      setPage("course");
+      return;
+    }
+    setAccessMessage("");
+    setCompletionMessage("");
     setCourseId(id);
     setLessonIndex(Math.max(0, selectedIndex));
     setFeedbackRating("");
     setFeedbackComment("");
+    const key = selectedCourse.id + ":" + selectedLesson.id;
+    setProgressData((previous) => ({
+      ...previous,
+      viewed: previous.viewed.includes(key) ? previous.viewed : [...previous.viewed, key],
+    }));
     setPage("lesson");
   }
 
   function continueCourse(id: string) {
     const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
     const courseLessons = getCourseLessons(selectedCourse);
-    const nextIndex = courseLessons.findIndex((item) => !progressData.completed.includes(selectedCourse.id + ":" + item.id));
-    setCourseId(id);
-    setLessonIndex(nextIndex === -1 ? 0 : nextIndex);
-    setPage("lesson");
+    const next = courseLessons.find((item) =>
+      !progressData.completed.includes(selectedCourse.id + ":" + item.id) &&
+      getMissingPrerequisiteTitles(selectedCourse, item, progressData.completed).length === 0,
+    ) ?? courseLessons[0];
+    if (next) openLesson(id, next.id);
   }
 
   function markComplete() {
     if (!currentLesson) return;
     const key = course.id + ":" + currentLesson.id;
+    if (currentNeedsPass && !currentPassed) {
+      setCompletionMessage("Complete the knowledge check successfully before marking this lesson complete.");
+      return;
+    }
+    setCompletionMessage("");
     setProgressData((previous) => ({
       ...previous,
+      viewed: previous.viewed.includes(key) ? previous.viewed : [...previous.viewed, key],
       completed: previous.completed.includes(key) ? previous.completed : [...previous.completed, key],
     }));
-    if (lessonIndex < lessons.length - 1) {
-      setLessonIndex((index) => index + 1);
-      setFeedbackRating("");
-      setFeedbackComment("");
-    } else {
-      setPage("course");
+    if (course.navigationMode === "guided") {
+      const nextIndex = lessons.findIndex((item, index) =>
+        index > lessonIndex &&
+        !progressData.completed.includes(course.id + ":" + item.id) &&
+        getMissingPrerequisiteTitles(course, item, [...progressData.completed, key]).length === 0,
+      );
+      if (nextIndex >= 0) {
+        const nextKey = course.id + ":" + lessons[nextIndex].id;
+        setLessonIndex(nextIndex);
+        setFeedbackRating("");
+        setFeedbackComment("");
+        setProgressData((previous) => ({
+          ...previous,
+          viewed: previous.viewed.includes(nextKey) ? previous.viewed : [...previous.viewed, nextKey],
+        }));
+        return;
+      }
     }
+    setPage("course");
   }
 
   function saveFeedback() {
@@ -309,10 +390,24 @@ export default function Home() {
     switch (block.type) {
       case "text":
         return <section className="lesson-block" key={block.id}>{block.heading && <h2>{block.heading}</h2>}<p>{block.body}</p></section>;
+      case "list":
+        return <section className="lesson-block" key={block.id}><h2>{block.heading}</h2><ul className="lesson-list">{block.items.map((item) => <li key={item}>{item}</li>)}</ul></section>;
+      case "table":
+        return <section className="lesson-block" key={block.id}><h2>{block.heading}</h2><div className="lesson-table-wrap"><table className="lesson-table"><thead><tr>{block.headers.map((header) => <th key={header}>{header}</th>)}</tr></thead><tbody>{block.rows.map((row, index) => <tr key={block.id + "-" + index}>{row.map((cell, cellIndex) => <td key={block.id + "-" + index + "-" + cellIndex}>{cell}</td>)}</tr>)}</tbody></table></div></section>;
       case "callout":
         return <aside className="lesson-callout" key={block.id}><strong>{block.label}</strong><p>{block.body}</p></aside>;
       case "quote":
         return <blockquote className="lesson-quote" key={block.id}><p>“{block.body}”</p><cite>{block.source}</cite></blockquote>;
+      case "scripture":
+        return <section className="lesson-source-card" key={block.id}><div className="kicker">Scripture reference · sample placeholder</div><h3>{block.reference}</h3><p>{block.text}</p></section>;
+      case "source":
+        return <section className="lesson-source-card" key={block.id}><div className="kicker">Sources and bibliography</div><h3>{block.heading}</h3><ul>{block.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>;
+      case "media":
+        return <section className="video-resource" key={block.id}><div className="video-heading"><span className="video-play">{block.mediaType === "audio" ? "♫" : block.mediaType === "document" ? "↓" : "▧"}</span><div><div className="kicker">{block.mediaType} resource</div><h3>{block.title}</h3></div></div><p>{block.description}</p><div className="video-empty">{block.mediaType === "image" ? "Image placeholder · An approved image will appear here." : block.mediaType === "diagram" ? "Diagram placeholder · An approved diagram will appear here." : block.mediaType === "audio" ? "Audio placeholder · Audio playback will be available when an approved file is supplied." : "Document placeholder · A learner will be able to open or download the approved document."}</div></section>;
+      case "summary":
+        return <section className="lesson-summary" key={block.id}><div className="kicker">Lesson summary</div><h2>{block.title}</h2><ul>{block.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul>{block.furtherReading && <p><strong>Further reading:</strong> {block.furtherReading}</p>}</section>;
+      case "question":
+        return <section className="lesson-question" key={block.id}><div className="kicker">Consider this question</div><p>{block.question}</p></section>;
       case "reading": {
         const linked = publications.find((item) => item.id === block.publicationId);
         if (!linked) return null;
@@ -330,7 +425,14 @@ export default function Home() {
       case "quiz": {
         const selected = quizAnswers[block.id] ?? "";
         const feedbackText = quizFeedback[block.id] ?? "";
-        return <section className="lesson-quiz" key={block.id}><div className="kicker">Knowledge check</div><h2>{block.question}</h2><div className="quiz-options">{block.options.map((option) => <label className={"quiz-option " + (selected === option.id ? "selected" : "")} key={option.id}><input type="radio" name={"quiz-" + block.id} value={option.id} checked={selected === option.id} onChange={() => { setQuizAnswers((previous) => ({ ...previous, [block.id]: option.id })); setQuizFeedback((previous) => ({ ...previous, [block.id]: "" })); }} /><span>{option.label}</span></label>)}</div><button className="btn secondary" disabled={!selected} onClick={() => setQuizFeedback((previous) => ({ ...previous, [block.id]: selected === block.correctOptionId ? "Correct. " + block.explanation : "Not quite. Review the lesson and try again." }))}>Check answer</button>{feedbackText && <p className="quiz-feedback" role="status">{feedbackText}</p>}</section>;
+        return <section className="lesson-quiz" key={block.id}><div className="kicker">Knowledge check</div><h2>{block.question}</h2><div className="quiz-options">{block.options.map((option) => <label className={"quiz-option " + (selected === option.id ? "selected" : "")} key={option.id}><input type="radio" name={"quiz-" + block.id} value={option.id} checked={selected === option.id} onChange={() => { setQuizAnswers((previous) => ({ ...previous, [block.id]: option.id })); setQuizFeedback((previous) => ({ ...previous, [block.id]: "" })); }} /><span>{option.label}</span></label>)}</div><button className="btn secondary" disabled={!selected} onClick={() => {
+          const correct = selected === block.correctOptionId;
+          setQuizFeedback((previous) => ({ ...previous, [block.id]: correct ? "Passed. " + block.explanation : "Not passed yet. Review the lesson and try again." }));
+          if (correct) {
+            const key = course.id + ":" + activeLessonId;
+            setProgressData((previous) => ({ ...previous, passed: previous.passed.includes(key) ? previous.passed : [...previous.passed, key] }));
+          }
+        }}>Check answer</button>{feedbackText && <p className="quiz-feedback" role="status">{feedbackText}</p>}</section>;
       }
       default:
         return null;
@@ -362,10 +464,106 @@ export default function Home() {
         </>}
         {page === "library" && <><div className="page-head"><div className="eyebrow">Read and explore</div><h1 className="page-title">Study Library</h1><p>A straightforward reading area for publications and reference materials. Courses link to the relevant book or chapter when learners need more context.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search publications…" aria-label="Search publications" /></div><div className="grid">{filteredPublications.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">▤</span><span className="pill">{item.category}</span></div><h3>{item.title}</h3><p>{item.description}</p><button className="text-link" onClick={() => { setPublicationId(item.id); setPage("publication"); }}>Open publication →</button></article>)}</div>{filteredPublications.length === 0 && <div className="empty">No publications match that search.</div>}</>}
         {page === "publication" && <><button className="text-link" onClick={() => setPage("library")}>← Back to Study Library</button><div className="reader-layout"><aside className="sidebar"><div className="kicker">In this publication</div><h3>{publication.title}</h3>{publication.chapters.map((chapter, index) => <button className="sidebar-item" key={chapter.title} onClick={() => document.getElementById("chapter-" + index)?.scrollIntoView({ behavior: "smooth" })}>{index + 1}. {chapter.title}</button>)}</aside><article className="reader"><span className="pill">Fictional demonstration</span><h1>{publication.title}</h1><p className="reader-meta">{publication.category} · Sample publication</p><p>{publication.description}</p>{publication.chapters.map((chapter, index) => <section id={"chapter-" + index} key={chapter.title}><h2>{index + 1}. {chapter.title}</h2><p>{chapter.body}</p><div className="reference">Example source/reference block. Approved Scripture and publication references will be entered by authorised editors.</div></section>)}</article></div></>}
-        {page === "courses" && <><div className="page-head"><div className="eyebrow">Learn at your own pace</div><h1 className="page-title">Learning programmes</h1><p>Each course is arranged into short modules and lessons. Supporting books, videos, FAQs and activities appear where they are relevant to the study.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses…" aria-label="Search courses" /></div><div className="grid">{filteredCourses.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">{item.level}</span></div><h3>{item.title}</h3><p>{item.description}</p><div className="reader-meta">{item.duration} · {item.modules.length} modules · {getCourseLessons(item).length} lessons</div><button className="text-link" onClick={() => openCourse(item.id)}>View course →</button></article>)}</div>{filteredCourses.length === 0 && <div className="empty">No courses match that search.</div>}</>}
-        {page === "course" && <><button className="text-link" onClick={() => setPage("courses")}>← Back to courses</button><div className="page-head"><div className="eyebrow">Course overview · {course.level}</div><h1 className="page-title">{course.title}</h1><p>{course.description}</p><div className="reader-meta">{course.duration} · {lessons.length} lessons</div></div><section className="surface course-progress"><div className="course-row"><strong>Your learning progress</strong><span className="reader-meta">{completedCount} of {lessons.length} lessons · {progress}%</span></div><div className="progress-track"><span style={{ width: progress + "%" }} /></div><button className="btn" style={{ marginTop: 16 }} onClick={() => continueCourse(course.id)}>{completedCount === lessons.length && lessons.length > 0 ? "Review course" : "Continue learning"} →</button></section><section className="surface"><div className="kicker">Recommended reading</div><h2 className="surface-title">From the Study Library</h2><p className="reader-meta">These supporting publications are available for reading. Open a resource and return to your course when you are ready.</p>{course.publicationIds.map((id) => { const linked = publications.find((item) => item.id === id); return linked ? <div className="course-row" key={linked.id}><div><strong>{linked.title}</strong><small>{linked.category} · {linked.chapters.length} chapters</small></div><button className="btn secondary" onClick={() => openReading(linked.id, 0)}>Read in context</button></div> : null; })}</section><section className="surface"><div className="kicker">Course outline</div><h2 className="surface-title">Modules and lessons</h2>{course.modules.map((module, moduleIndex) => <div key={module.title} style={{ marginTop: 23 }}><div className="kicker">Module {moduleIndex + 1}</div><h3 className="module-title">{module.title}</h3>{module.lessons.map((lesson) => { const isDone = progressData.completed.includes(course.id + ":" + lesson.id); return <div className="course-row" key={lesson.id}><div><strong>{lesson.title}</strong><small>{lesson.estimatedMinutes} minutes · {isDone ? "Completed" : "Lesson"}</small></div><button className="btn secondary" onClick={() => openLesson(course.id, lesson.id)}>{isDone ? "Review lesson" : "Open lesson"}</button></div>; })}</div>)}</section></>}
-        {page === "lesson" && currentLesson && <><button className="text-link" onClick={() => setPage("course")}>← Back to course overview</button><div className="lesson-shell"><aside className="sidebar lesson-sidebar"><div className="kicker">Your study path</div><h3>{course.title}</h3><div className="lesson-mini-progress"><div className="course-row"><small>Course progress</small><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: progress + "%" }} /></div></div>{lessons.map((item, index) => <button key={item.id} className={"sidebar-item " + (index === lessonIndex ? "active" : "")} onClick={() => { setLessonIndex(index); setFeedbackRating(""); setFeedbackComment(""); }}>{progressData.completed.includes(course.id + ":" + item.id) ? "✓ " : ""}{index + 1}. {item.title}</button>)}</aside><article className="reader lesson-reader"><span className="pill">Lesson {lessonIndex + 1} of {lessons.length}</span><div className="reader-meta" style={{ marginTop: 14 }}>{currentLesson.moduleTitle} · About {currentLesson.estimatedMinutes} minutes</div><h1>{currentLesson.title}</h1><div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{currentLesson.objective}</p></div><div className="lesson-content">{currentLesson.blocks.map((block) => renderBlock(block))}</div><section className="lesson-feedback"><div className="kicker">Help us improve this study</div><h2>Was this lesson helpful?</h2><p>Your response helps the course provider understand where learners may need clearer explanations or additional support.</p><div className="feedback-actions"><button className={"feedback-choice " + (feedbackRating === "helpful" ? "selected" : "")} onClick={() => setFeedbackRating("helpful")}>Yes, it was helpful</button><button className={"feedback-choice " + (feedbackRating === "not-yet" ? "selected" : "")} onClick={() => setFeedbackRating("not-yet")}>I need more explanation</button></div><textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} rows={3} placeholder="Optional: tell the provider what was clear or what could be improved…" aria-label="Optional lesson feedback" /><button className="btn secondary" disabled={!feedbackRating} onClick={saveFeedback}>Submit feedback</button><div className="reader-meta">Preview only: feedback is stored in this browser and is not yet sent to the course provider.</div></section><div className="lesson-footer"><button className="btn secondary" onClick={() => setPage("course")}>Course overview</button><button className="btn" onClick={markComplete}>{progressData.completed.includes(course.id + ":" + currentLesson.id) ? "Continue to next lesson" : "Mark complete & continue"} →</button></div></article></div></>}
-        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>Continue a study and see your saved lesson completion. This preview saves progress and notes in this browser only.</p></div><div className="stat-grid"><div className="stat"><strong>{courses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{overallCompleted}</strong><span>Lessons completed</span></div><div className="stat"><strong>{overallProgress}%</strong><span>Overall progress</span></div></div><div className="surface">{courses.map((item) => { const itemLessons = getCourseLessons(item); const itemCompleted = itemLessons.filter((lesson) => progressData.completed.includes(item.id + ":" + lesson.id)).length; const itemProgress = itemLessons.length ? Math.round(itemCompleted / itemLessons.length * 100) : 0; return <div className="dashboard-course" key={item.id}><div className="course-row"><div><strong>{item.title}</strong><small>{itemCompleted} of {itemLessons.length} lessons · {item.duration}</small></div><button className="btn secondary" onClick={() => continueCourse(item.id)}>Continue</button></div><div className="progress-track"><span style={{ width: itemProgress + "%" }} /></div></div>; })}</div></>}
+        {page === "courses" && <><div className="page-head"><div className="eyebrow">Learn at your own pace</div><h1 className="page-title">Learning programmes</h1><p>Each course is arranged into short modules and lessons. Supporting books, videos, FAQs and activities appear where they are relevant to the study.</p></div><div className="toolbar"><input className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search courses…" aria-label="Search courses" /></div><div className="grid">{filteredCourses.map((item) => <article className="card" key={item.id}><div className="card-top"><span className="icon-tile">◫</span><span className="pill">{item.level}</span></div><h3>{item.title}</h3><p>{item.description}</p><div className="reader-meta">{item.duration} · {item.modules.length} modules · {getCourseLessons(item).length} lessons · {item.navigationMode === "guided" ? "Guided" : "Open study"}</div><button className="text-link" onClick={() => openCourse(item.id)}>View course →</button></article>)}</div>{filteredCourses.length === 0 && <div className="empty">No courses match that search.</div>}</>}
+        {page === "course" && <>
+          <button className="text-link" onClick={() => setPage("courses")}>← Back to courses</button>
+          <div className="page-head">
+            <div className="eyebrow">Course overview · {course.level}</div>
+            <h1 className="page-title">{course.title}</h1>
+            <p>{course.description}</p>
+            <div className="course-mode-row"><span className="pill">{course.navigationMode === "guided" ? "Guided learning" : "Open study"}</span><span className="reader-meta">{course.duration} · {lessons.length} lessons</span></div>
+          </div>
+          {accessMessage && <div className="notice" role="status">{accessMessage}</div>}
+          <section className="surface course-progress">
+            <div className="course-row"><strong>Your learning progress</strong><span className="reader-meta">{completedCount} completed · {viewedCount} viewed · {progress}%</span></div>
+            <div className="progress-track"><span style={{ width: progress + "%" }} /></div>
+            <button className="btn" style={{ marginTop: 16 }} onClick={() => continueCourse(course.id)}>{completedCount === lessons.length && lessons.length > 0 ? "Review course" : "Continue learning"} →</button>
+          </section>
+          <section className="surface">
+            <div className="kicker">Recommended reading</div><h2 className="surface-title">From the Study Library</h2>
+            <p className="reader-meta">Supporting publications are available for reading. Open a resource and return to your course when you are ready.</p>
+            {course.publicationIds.map((id) => { const linked = publications.find((item) => item.id === id); return linked ? <div className="course-row" key={linked.id}><div><strong>{linked.title}</strong><small>{linked.category} · {linked.chapters.length} chapters</small></div><button className="btn secondary" onClick={() => openReading(linked.id, 0)}>Read in context</button></div> : null; })}
+          </section>
+          <section className="surface">
+            <div className="kicker">Course outline</div><h2 className="surface-title">Modules and lessons</h2>
+            {course.modules.map((module, moduleIndex) => {
+              const moduleCompleted = module.lessons.filter((lesson) => progressData.completed.includes(course.id + ":" + lesson.id)).length;
+              const moduleProgress = module.lessons.length ? Math.round(moduleCompleted / module.lessons.length * 100) : 0;
+              return <div key={module.title} className="course-module">
+                <div className="course-module-heading"><div><div className="kicker">Module {moduleIndex + 1}</div><h3 className="module-title">{module.title}</h3></div><span className="reader-meta">{moduleCompleted}/{module.lessons.length} completed · {moduleProgress}%</span></div>
+                <div className="progress-track"><span style={{ width: moduleProgress + "%" }} /></div>
+                {module.lessons.map((lesson) => {
+                  const key = course.id + ":" + lesson.id;
+                  const isViewed = progressData.viewed.includes(key);
+                  const isDone = progressData.completed.includes(key);
+                  const isPassed = progressData.passed.includes(key);
+                  const missing = getMissingPrerequisiteTitles(course, lesson, progressData.completed);
+                  const hasQuiz = lesson.blocks.some((block) => block.type === "quiz");
+                  return <div className="course-row course-lesson-row" key={lesson.id}>
+                    <div className="course-lesson-copy">
+                      <strong>{lesson.title}</strong>
+                      <small>{lesson.estimatedMinutes} minutes</small>
+                      <div className="status-list">
+                        <span className={"status-chip " + (isViewed ? "status-viewed" : "")}>{isViewed ? "Viewed" : "Not viewed"}</span>
+                        <span className={"status-chip " + (isDone ? "status-completed" : "")}>{isDone ? "Completed" : "Not completed"}</span>
+                        {hasQuiz && <span className={"status-chip " + (isPassed ? "status-passed" : "")}>{isPassed ? "Passed" : "Not passed"}</span>}
+                      </div>
+                      {missing.length > 0 && <small className="prerequisite-note">Available after: {missing.join(", ")}</small>}
+                    </div>
+                    <button className="btn secondary" disabled={missing.length > 0} onClick={() => openLesson(course.id, lesson.id)}>{missing.length ? "Prerequisite required" : isDone ? "Review lesson" : "Open lesson"}</button>
+                  </div>;
+                })}
+              </div>;
+            })}
+          </section>
+        </>}
+        {page === "lesson" && currentLesson && <>
+          <button className="text-link" onClick={() => setPage("course")}>← Back to course overview</button>
+          <div className="lesson-shell">
+            <aside className="sidebar lesson-sidebar">
+              <div className="kicker">Your study path</div><h3>{course.title}</h3>
+              <div className="lesson-mini-progress"><div className="course-row"><small>Course progress</small><strong>{progress}%</strong></div><div className="progress-track"><span style={{ width: progress + "%" }} /></div></div>
+              {lessons.map((item, index) => {
+                const key = course.id + ":" + item.id;
+                const isDone = progressData.completed.includes(key);
+                const missing = getMissingPrerequisiteTitles(course, item, progressData.completed);
+                return <button key={item.id} className={"sidebar-item " + (index === lessonIndex ? "active" : "")} disabled={missing.length > 0} title={missing.length ? "Available after: " + missing.join(", ") : item.title} onClick={() => openLesson(course.id, item.id)}>
+                  {index + 1}. {item.title}{isDone ? " · Completed" : missing.length ? " · Prerequisite" : progressData.viewed.includes(key) ? " · Viewed" : ""}
+                </button>;
+              })}
+            </aside>
+            <article className="reader lesson-reader">
+              <div className="lesson-status-heading">
+                <span className="pill">Lesson {lessonIndex + 1} of {lessons.length}</span>
+                <div className="status-list">
+                  <span className={"status-chip " + (currentViewed ? "status-viewed" : "")}>{currentViewed ? "Viewed" : "Not viewed"}</span>
+                  <span className={"status-chip " + (currentCompleted ? "status-completed" : "")}>{currentCompleted ? "Completed" : "Not completed"}</span>
+                  {currentHasAssessment && <span className={"status-chip " + (currentPassed ? "status-passed" : "")}>{currentPassed ? "Passed" : "Not passed"}</span>}
+                </div>
+              </div>
+              <div className="reader-meta" style={{ marginTop: 14 }}>{currentLesson.moduleTitle} · About {currentLesson.estimatedMinutes} minutes</div>
+              <h1>{currentLesson.title}</h1>
+              <div className="objective-box"><div className="kicker">By the end of this lesson</div><p>{currentLesson.objective}</p></div>
+              {currentNeedsPass && <div className="notice completion-rule-note">Completion setting: reading, learner confirmation and passing the knowledge check.</div>}
+              {completionMessage && <div className="notice" role="status">{completionMessage}</div>}
+              <div className="lesson-content">{currentLesson.blocks.map((block) => renderBlock(block))}</div>
+              <section className="lesson-feedback">
+                <div className="kicker">Help us improve this study</div><h2>Was this lesson helpful?</h2>
+                <p>Your response helps the course provider understand where learners may need clearer explanations or additional support.</p>
+                <div className="feedback-actions"><button className={"feedback-choice " + (feedbackRating === "helpful" ? "selected" : "")} onClick={() => setFeedbackRating("helpful")}>Yes, it was helpful</button><button className={"feedback-choice " + (feedbackRating === "not-yet" ? "selected" : "")} onClick={() => setFeedbackRating("not-yet")}>I need more explanation</button></div>
+                <textarea value={feedbackComment} onChange={(event) => setFeedbackComment(event.target.value)} rows={3} placeholder="Optional: tell the provider what was clear or what could be improved…" aria-label="Optional lesson feedback" />
+                <button className="btn secondary" disabled={!feedbackRating} onClick={saveFeedback}>Submit feedback</button>
+                <div className="reader-meta">Preview only: feedback is stored in this browser and is not yet sent to the course provider.</div>
+              </section>
+              <div className="lesson-footer">
+                <button className="btn secondary" disabled={lessonIndex === 0} onClick={() => openLesson(course.id, lessons[lessonIndex - 1].id)}>← Previous lesson</button>
+                <button className="btn" onClick={markComplete}>{currentCompleted ? "Continue" : "Confirm reading & complete"} →</button>
+                <button className="btn secondary" disabled={lessonIndex >= lessons.length - 1 || getMissingPrerequisiteTitles(course, lessons[lessonIndex + 1], progressData.completed).length > 0} onClick={() => openLesson(course.id, lessons[lessonIndex + 1].id)}>Next lesson →</button>
+              </div>
+            </article>
+          </div>
+        </>}
+        {page === "dashboard" && <><div className="page-head"><div className="eyebrow">Your learning</div><h1 className="page-title">My learning</h1><p>Continue a study and see your saved lesson completion. This preview saves progress and notes in this browser only.</p></div><div className="stat-grid"><div className="stat"><strong>{courses.length}</strong><span>Sample courses</span></div><div className="stat"><strong>{progressData.viewed.length}</strong><span>Lessons viewed</span></div><div className="stat"><strong>{overallCompleted}</strong><span>Lessons completed</span></div><div className="stat"><strong>{progressData.passed.length}</strong><span>Checks passed</span></div></div><div className="reader-meta">{overallProgress}% of all sample lessons completed. Viewed, completed and passed are tracked separately.</div><div className="surface">{courses.map((item) => { const itemLessons = getCourseLessons(item); const itemCompleted = itemLessons.filter((lesson) => progressData.completed.includes(item.id + ":" + lesson.id)).length; const itemProgress = itemLessons.length ? Math.round(itemCompleted / itemLessons.length * 100) : 0; return <div className="dashboard-course" key={item.id}><div className="course-row"><div><strong>{item.title}</strong><small>{itemCompleted} of {itemLessons.length} lessons · {item.duration}</small></div><button className="btn secondary" onClick={() => continueCourse(item.id)}>Continue</button></div><div className="progress-track"><span style={{ width: itemProgress + "%" }} /></div></div>; })}</div></>}
         {page === "workspace" && <><div className="page-head"><div className="eyebrow">Course provider view</div><h1 className="page-title">Learning review</h1><p>A preview of the feedback a course provider could review to identify unclear lessons and common learner questions.</p></div><div className="notice">Preview data only: feedback shown here comes from this browser. A secure provider dashboard, shared reporting, learner identity controls and exports will be connected after backend and role-based access are implemented.</div><div className="stat-grid"><div className="stat"><strong>{progressData.feedback.length}</strong><span>Feedback responses on this browser</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "helpful").length}</strong><span>Marked helpful</span></div><div className="stat"><strong>{progressData.feedback.filter((item) => item.rating === "not-yet").length}</strong><span>Needs more explanation</span></div></div><section className="surface"><div className="kicker">Learner feedback</div><h2 className="surface-title">Responses to review</h2>{progressData.feedback.length === 0 ? <div className="empty">No lesson feedback has been submitted in this browser yet. Learner responses will appear here in this preview.</div> : progressData.feedback.map((item) => <article className="feedback-record" key={item.id}><div className="course-row"><div><strong>{item.lessonTitle}</strong><small>{item.courseTitle} · {new Date(item.createdAt).toLocaleDateString()}</small></div><span className="pill">{item.rating === "helpful" ? "Helpful" : "Needs explanation"}</span></div>{item.comment ? <p>{item.comment}</p> : <p className="reader-meta">No additional comment supplied.</p>}</article>)}</section><section className="surface"><div className="kicker">Content template</div><h2 className="surface-title">What a lesson can contain</h2><div className="template-grid"><span>Lesson text and headings</span><span>Study Library links</span><span>Uploaded video slot</span><span>Frequently asked questions</span><span>Reflection activities</span><span>Knowledge checks</span><span>Learner feedback prompt</span><span>Completion tracking</span></div></section></>}
       </main>
       {readingPanel && readingPublication && readingChapter && <div className="reading-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setReadingPanel(null); }}><section className="reading-panel" role="dialog" aria-modal="true" aria-labelledby="reading-panel-title"><div className="reading-panel-head"><div><div className="kicker">Study Library · Reading view</div><h2 id="reading-panel-title">{readingPublication.title}</h2><p className="reader-meta">{readingPublication.category} · Chapter {readingPanel.chapterIndex + 1} of {readingPublication.chapters.length}</p></div><button className="btn secondary" onClick={() => setReadingPanel(null)}>Return to lesson ✕</button></div><div className="reading-panel-body"><h3>{readingChapter.title}</h3><p>{readingChapter.body}</p><div className="reference">This is a fictional sample publication. Approved content will be displayed here in its published form.</div></div><div className="reading-panel-footer"><button className="btn secondary" disabled={readingPanel.chapterIndex === 0} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex - 1 } : previous)}>← Previous chapter</button><button className="btn secondary" disabled={readingPanel.chapterIndex >= readingPublication.chapters.length - 1} onClick={() => setReadingPanel((previous) => previous ? { ...previous, chapterIndex: previous.chapterIndex + 1 } : previous)}>Next chapter →</button></div></section></div>}
