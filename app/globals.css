@@ -184,3 +184,9 @@ main{max-width:1180px;margin:auto;padding:34px 24px 72px;min-height:75vh}
 .lesson-summary{border-color:#d9e8dd;background:#f0f6f1}
 .course-lesson-row>.btn{flex:0 0 auto}
 @media(max-width:700px){.course-module-heading{align-items:flex-start;flex-direction:column;gap:2px}.course-lesson-row{flex-direction:column}.course-lesson-row>.btn{width:100%}.lesson-status-heading{align-items:flex-start;flex-direction:column}.lesson-footer{display:grid;grid-template-columns:1fr}.lesson-footer .btn{width:100%}}
+
+.lesson-media-image{display:block;width:100%;max-height:420px;object-fit:contain;border-radius:11px;background:#f0f3f0}
+.lesson-audio{display:block;width:100%;margin:12px 0}
+.lesson-document-link{width:max-content;max-width:100%}
+.stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:850px){.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
