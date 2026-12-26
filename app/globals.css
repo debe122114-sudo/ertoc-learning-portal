@@ -121,7 +121,7 @@ main{max-width:1180px;margin:auto;padding:34px 24px 72px;min-height:75vh}
 .faq-item summary{cursor:pointer;font-weight:750;color:var(--ink);font-size:14px}
 .faq-item p{margin:9px 0 2px;font-size:14px}
 .lesson-activity>p{margin:9px 0}
-.lesson-activity textarea,.lesson-feedback textarea{display:block;width:100%;resize:vertical;border:1px solid #d8e2dc;background:#fff;border-radius:10px;padding:12px 13px;color:var(--ink);font:14px/1.6 inherit;margin:12px 0 7px}
+.lesson-activity textarea,.lesson-feedback textarea{display:block;width:100%;resize:vertical;border:1px solid #d8e2dc;background:#fff;border-radius:10px;padding:12px 13px;color:var(--ink);font:inherit;font-size:14px;line-height:1.6;margin:12px 0 7px}
 .lesson-activity textarea:focus,.lesson-feedback textarea:focus{outline:2px solid #a9cfc0;outline-offset:1px}
 .lesson-quiz{background:#f8faf8}
 .quiz-options{display:grid;gap:9px;margin:15px 0}
