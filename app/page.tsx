@@ -247,7 +247,6 @@ export default function Home() {
   const [studioLessonId, setStudioLessonId] = useState("study-references");
   const [studioSelectedBlockId, setStudioSelectedBlockId] = useState("references-text");
   const [studioAddBlockType, setStudioAddBlockType] = useState("");
-  const [studioPreviewVisible, setStudioPreviewVisible] = useState(true);
   const [studioStep, setStudioStep] = useState<"structure" | "lesson" | "preview">("structure");
   const [query, setQuery] = useState("");
   const [publicationId, setPublicationId] = useState(publications[0].id);
