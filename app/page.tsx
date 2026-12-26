@@ -402,7 +402,17 @@ export default function Home() {
       case "source":
         return <section className="lesson-source-card" key={block.id}><div className="kicker">Sources and bibliography</div><h3>{block.heading}</h3><ul>{block.entries.map((entry) => <li key={entry}>{entry}</li>)}</ul></section>;
       case "media":
-        return <section className="video-resource" key={block.id}><div className="video-heading"><span className="video-play">{block.mediaType === "audio" ? "♫" : block.mediaType === "document" ? "↓" : "▧"}</span><div><div className="kicker">{block.mediaType} resource</div><h3>{block.title}</h3></div></div><p>{block.description}</p><div className="video-empty">{block.mediaType === "image" ? "Image placeholder · An approved image will appear here." : block.mediaType === "diagram" ? "Diagram placeholder · An approved diagram will appear here." : block.mediaType === "audio" ? "Audio placeholder · Audio playback will be available when an approved file is supplied." : "Document placeholder · A learner will be able to open or download the approved document."}</div></section>;
+        return <section className="video-resource" key={block.id}>
+          <div className="video-heading"><span className="video-play">{block.mediaType === "audio" ? "♫" : block.mediaType === "document" ? "↓" : "▧"}</span><div><div className="kicker">{block.mediaType} resource</div><h3>{block.title}</h3></div></div>
+          <p>{block.description}</p>
+          {block.assetUrl ? (
+            block.mediaType === "image" || block.mediaType === "diagram"
+              ? <img className="lesson-media-image" src={block.assetUrl} alt={block.title} />
+              : block.mediaType === "audio"
+                ? <audio className="lesson-audio" controls preload="metadata" src={block.assetUrl}>Your browser does not support audio playback.</audio>
+                : <a className="btn secondary lesson-document-link" href={block.assetUrl} target="_blank" rel="noreferrer">Open supporting document ↗</a>
+          ) : <div className="video-empty">{block.mediaType === "image" ? "Image placeholder · An approved image will appear here." : block.mediaType === "diagram" ? "Diagram placeholder · An approved diagram will appear here." : block.mediaType === "audio" ? "Audio placeholder · Audio playback will be available when an approved file is supplied." : "Document placeholder · A learner will be able to open or download the approved document."}</div>}
+        </section>;
       case "summary":
         return <section className="lesson-summary" key={block.id}><div className="kicker">Lesson summary</div><h2>{block.title}</h2><ul>{block.keyPoints.map((point) => <li key={point}>{point}</li>)}</ul>{block.furtherReading && <p><strong>Further reading:</strong> {block.furtherReading}</p>}</section>;
       case "question":
