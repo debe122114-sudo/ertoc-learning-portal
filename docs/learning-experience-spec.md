@@ -1,121 +1,85 @@
-# Learning experience specification
+# Lean learning experience specification
 
-**Status:** Agreed product direction for the next design and implementation phase  
-**Scope:** Learner navigation, lesson content, completion, privacy and facilitator review  
-**Important:** This is a product specification. It does not claim that the current preview or database already implements every requirement.
+**Status:** Agreed baseline for the preview and the next technical review  
+**Scope:** Course navigation, lesson display, basic learning status and the boundary between preview and production implementation.
+
+This specification deliberately keeps the first learning portal small. It defines an extensible study experience, not a requirement to build a full LMS before the basic experience is proven.
 
 ## 1. Product principles
 
-1. One application and one shared course structure.
-2. Keep the Study Library a straightforward reading and reference area.
-3. Keep the guided study journey inside Courses.
-4. Let course providers select a teaching method without creating separate kinds of courses.
-5. Make completion meaningful, configurable and transparent.
-6. Keep personal reflections private unless the learner explicitly submits them for review.
-7. Give facilitators information that helps them support learning, not an unnecessary surveillance view.
-8. Keep the authoring process simple enough for non-technical course providers.
+1. One application and one shared Course → Module → Lesson structure.
+2. The Study Library is a straightforward reading and reference area.
+3. Courses guide learners through study material and link to relevant Library resources.
+4. Guided and open navigation are simple course settings, not separate course architectures.
+5. Facilitator-led is a delivery arrangement attached to a course offering or group, not a third course schema.
+6. Use demonstration data to validate the preview. Do not build production services just to demonstrate UI behaviour.
+7. Keep reflection content private by default.
+8. Review the technical content model separately before designing or applying a database migration.
 
-## 2. Shared course structure
+## 2. Course structure
 
-All teaching methods use the same hierarchy:
+All courses use the same hierarchy:
 
-**Course → Module → Lesson → ordered content blocks and activities**
+**Course → Module → Lesson → ordered content blocks**
 
-A course contains its title, description, audience, level, outcomes, estimated duration and publication status. Modules group related lessons. A lesson has a focused objective, estimated time, ordered blocks, optional resources and configurable completion requirements.
+A course has a title, description, audience, level, estimated duration, learning mode and modules. A module contains ordered lessons. A lesson has a title, objective, estimated time, optional prerequisites and an ordered list of content blocks.
 
-A course release is a published, versioned snapshot. It pins the specific approved Library publication revisions used by that release. A later publication revision must not silently alter an already-published course release.
+A course may link to approved Study Library publications or chapters. A published course release should eventually pin the particular publication revision it uses. The learner opens the linked reading and returns to the same lesson. Do not duplicate an entire book inside a course.
 
-## 3. Teaching methods and delivery settings
+## 3. Three learning experiences
 
-The learner-facing product offers three experiences:
+### 3.1 Guided — default
 
-### 3.1 Guided learning — default
+- Present lessons in a recommended order.
+- Provide previous/next navigation and show progress.
+- Learners may select lessons freely unless an author has configured a prerequisite.
+- Learners may revisit completed lessons.
+- If a prerequisite is unmet, explain what is required and provide a clear route to it. Do not silently hide the lesson.
 
-- Present modules and lessons in a recommended sequence.
-- Show overall and module-level progress.
-- Provide previous and next lesson navigation.
-- Permit learners to revisit completed lessons.
-- Support prerequisites configured by the author.
-- Allow access to a lesson when its prerequisites are met.
-- When a prerequisite is not met, explain what is required and provide a clear route to it. Do not silently hide the lesson.
+### 3.2 Open
 
-This suits structured studies where concepts build progressively.
+- Let learners select any available lesson.
+- Do not enforce the recommended order.
+- Record viewed and completed status in the preview.
+- Continue to display module and lesson structure so learners can understand the material.
 
-### 3.2 Open study
+### 3.3 Facilitator-led
 
-- Make all published modules and lessons available for selection, subject to course enrolment and access permissions.
-- Do not require learners to follow the recommended order.
-- Record viewed and completed progress for each lesson.
-- Continue to show the suggested order as guidance, not a restriction.
+- Uses the same course and module/lesson structure.
+- A facilitator and optional schedule or target dates are attached to a group/course offering.
+- A facilitator-led offering may use guided or open navigation.
+- Learners may study ahead and revisit earlier material.
 
-This suits reference-led and independent study.
+Guided/open is a navigation setting. Facilitator-led is a delivery arrangement. No separate course architecture is required. Facilitator groups, schedules and facilitator dashboards are out of scope for the preview milestone.
 
-### 3.3 Facilitator-led learning
+## 4. Learning status and completion
 
-- Use the same course, module and lesson hierarchy.
-- Offer a cohort or learning group with an assigned facilitator.
-- Display the facilitator's recommended schedule, session dates and target dates.
-- Allow learners to study ahead and revisit earlier material.
-- Show facilitators the progress of learners assigned to their groups.
-- Support a course using either guided or open navigation within its facilitator-led offering.
+Keep three signals distinct:
 
-**Implementation modelling:** guided/open is a navigation policy; facilitator-led is a scheduled group delivery arrangement. The user interface may present these as three teaching choices, but the data model should keep the concepts separate. This avoids duplicating course structures and allows a facilitator-led group to use either guided or open navigation.
+| Status | Meaning |
+| --- | --- |
+| Viewed | The learner has opened the lesson. |
+| Completed | The learner has confirmed the lesson after reading, subject to the simple completion setting. |
+| Passed | The learner has passed a knowledge check or assessment, where one exists and has a pass condition. |
 
-The current SQL courses.delivery_mode field (self_paced, facilitated, blended) only describes delivery arrangements. It does not yet represent guided versus open navigation. A future migration should add a clear navigation policy rather than overloading the existing field.
+For the preview, record Viewed when a lesson opens. The default completion action is learner confirmation after reading. Knowledge checks show immediate correct/incorrect feedback and a Passed state where configured. A Passed result does not automatically mean the lesson is Completed unless the selected simple completion setting requires it.
 
-## 4. Navigation, prerequisites and progress
+### 4.1 Keep completion configuration small
 
-The course overview should show:
+The preview may demonstrate a small set of presets, not a general-purpose rule engine:
 
-- Course title, description, outcomes and estimated duration.
-- Teaching method and, where relevant, facilitator or group schedule.
-- Overall progress.
-- Modules, lesson titles and each lesson's status.
-- Recommended reading and supporting resources.
-- A clear Continue learning action.
+- **Reading + learner confirmation** — default.
+- **Reading + learner confirmation + pass the lesson check** — optional preset for a lesson with a knowledge check.
 
-Each lesson should show its position in the course, objective, estimated time, status, previous/next links and a route back to the course overview.
+Reflections and other activities remain optional in the preview. Do not implement arbitrary nested conditions, scoring workflows or a complex completion rules engine at this stage.
 
-A learner can select any lesson that is available under the selected course policy. Prerequisites are explicit rules, not hidden navigation.
+When a lesson has no assessment, Passed is not applicable. Do not represent it as failed.
 
-### 4.1 Three distinct learning signals
+## 5. Preview content block inventory
 
-Do not treat opening a lesson as proof of completion or understanding.
+The preview should demonstrate all six categories using replaceable fictional data. Authors should eventually be able to add, remove and reorder blocks, but a production authoring interface is not part of this milestone.
 
-| Signal | Meaning | How it is recorded |
-| --- | --- | --- |
-| Viewed | The learner has opened the lesson | First-viewed timestamp and, optionally, last-viewed activity |
-| Completed | The learner has met the configured completion requirements | Completion timestamp and rule evaluation |
-| Passed | The learner has passed an assessment that has a pass requirement | Assessment attempt result and pass threshold |
-
-These signals are related but not interchangeable. A lesson with no graded assessment should show Passed as not applicable, not as a failure.
-
-The existing lesson_progress table has first_opened_at, completed_at and a status of not_started, in_progress or completed. This gives part of the foundation, but a distinct assessment pass result and the configured completion rules still need to be connected to learner progress.
-
-## 5. Configurable completion requirements
-
-Authors choose the requirements for each lesson. Supported rule components should include:
-
-- Reading and learner confirmation.
-- Required reflection submission.
-- Required activity completion.
-- Required knowledge check.
-- Required assessment pass.
-- A selected combination of the above.
-
-**Default:** reading and learner confirmation are sufficient. Reflection and quizzes are optional unless an author explicitly makes them requirements.
-
-The learner should be told what is required before starting and what remains outstanding. The application should not show a lesson as completed merely because it was opened.
-
-Completion requirements should be represented as structured data and evaluated on the server after authentication is implemented. The interface must not be the authority for marking work complete.
-
-## 6. Content block system
-
-A lesson is composed from ordered, reusable blocks. Authors can add, remove and reorder blocks. Each block has a stable ID, a type, its position and type-specific content.
-
-The six content categories are:
-
-| Category | Block types |
+| Category | Blocks to support in the content model |
 | --- | --- |
 | Teaching | Heading, paragraph, list, table, callout |
 | Scripture and sources | Scripture reference, quotation, bibliography/source reference |
@@ -124,132 +88,71 @@ The six content categories are:
 | Interaction | Reflection, question, FAQ, knowledge check |
 | Summary | Key points, further reading, lesson conclusion |
 
-The first implementation should support the most useful blocks consistently: headings and paragraphs, lists, callouts, quotations and sources, Library links, FAQs, reflection activities and knowledge checks. Images and diagrams should follow as a natural extension. Audio and downloadable documents belong in the content model, but full upload and media-management workflows can be deferred. Video playback can be supported before a complete author upload workflow is available.
+The preview should render representative examples of every category. Media blocks may use clearly labelled placeholders when no sample asset exists; no upload or media-management service is required.
 
-### 6.1 Media handling
+Each block should have a stable ID, type, position and type-appropriate content. This is a front-end demonstration contract only. It is not yet proof that the SQL schema is correct.
 
-The database stores media metadata and a reference to a managed asset; it should not store uploaded video or audio binaries. A later media service should support permissions, file validation, size limits, processing, captions/transcripts and access-controlled delivery as appropriate.
+## 6. Privacy and provider review boundaries
 
-Do not treat an arbitrary user-supplied URL as a trusted uploaded asset.
+For the preview, keep reflections and feedback in browser-local demonstration storage, clearly labelled as such.
 
-### 6.2 Library links
+The future product should keep personal reflections private to the learner unless the learner explicitly submits a reflection for review. Learner feedback and requests for assistance should be separate from private reflections.
 
-A lesson-level reading block should reference the publication revision and optional chapter it supports. The learner opens it in a reading view and returns to the exact lesson and position.
+Facilitator monitoring should focus on enrolment, lesson progress, assessment results where relevant, learner-submitted questions/feedback and explicit requests for help. Discussion forums and broad activity surveillance are not part of the initial scope.
 
-A course-level list of recommended resources may also be shown on the course overview. Lesson-level references add context at the point they are relevant. Do not copy full book content into each lesson.
+## 7. Preview scope: must demonstrate
 
-## 7. Activities, assessments, FAQs and feedback
+- A Guided course and an Open course using the same data structure.
+- Free lesson navigation except where an explicit prerequisite applies.
+- Clear prerequisite explanations and a route to the prerequisite lesson.
+- Viewed and Completed states, shown separately.
+- Passed / not passed feedback for a knowledge check where one exists.
+- The two simple completion presets described above.
+- Representative demonstration content from all six block categories.
+- A linked Study Library reading view that returns to the same lesson.
+- Responsive display and clear module/lesson progress.
 
-### Activities and reflections
+All sample content remains fictional and is not approved Church teaching.
 
-Activities can be optional or required. Reflection responses are private to the learner by default. A learner must explicitly choose to submit a reflection for facilitator review. Store the privacy/visibility choice with the submission and enforce it on the server.
+## 8. Explicitly out of scope for this preview milestone
 
-Do not make personal or pastoral reflection visible to facilitators by default.
+Do not build these just to improve the demonstration:
 
-### Knowledge checks and assessments
+- Real learner accounts or authentication.
+- Shared/server-side learner progress or submission storage.
+- Facilitator groups, enrolments or schedules.
+- Production authoring, approval and publishing.
+- Media uploads, processing or asset management.
+- New production APIs or database-backed lesson delivery.
+- Discussion forums, messaging or automated FAQ generation.
 
-Knowledge checks may be ungraded and provide immediate explanatory feedback. Formal assessments may have attempts, scores, pass thresholds and review settings. A course author decides whether an assessment pass is required for lesson or course completion.
+The existing read-only catalogue API routes and PostgreSQL connection foundation remain separate technical groundwork; the preview does not need to depend on them.
 
-### FAQs and common questions
+## 9. Separate technical content-model review
 
-Course providers author and review FAQs. Learners see the answers in the context of the relevant lesson.
+A preview can validate the navigation and user experience. It cannot prove that the proposed database relationships are correct.
 
-A future workflow may group repeated learner questions or feedback into suggestions for new FAQs. A provider must review and approve a suggested answer before it is published. Learner comments must never become official answers automatically.
+Before designing a follow-up migration, perform a technical review of:
 
-### Learner feedback and assistance requests
+- Course navigation mode and where it belongs.
+- Module/lesson ordering and prerequisite representation.
+- Stable content block types, payloads, ordering and validation.
+- Library publication revision and chapter references.
+- Assessment definition, attempts and pass outcome.
+- Minimal completion preset representation.
+- Privacy boundaries for reflection, feedback and assistance request records.
+- Media metadata references, without storing media binaries in PostgreSQL.
 
-Collect feedback about lesson clarity and learning support. A learner may submit a request for assistance to the assigned facilitator. Keep this separate from private reflection content.
+Check the proposed model against real example courses and every required block category. Only then design and review the migration. Do not apply the initial schema as if it already implements this specification.
 
-## 8. Facilitator and provider review
+## 10. Agreed implementation sequence
 
-Facilitator views should be scoped to the facilitator's assigned groups and learners. They should focus on:
+1. Reconcile the existing preview against this specification and the simple content template.
+2. Improve the preview using replaceable demonstration data only.
+3. Review and finalise the content model independently of the preview.
+4. Design and review the database migration against the approved content model.
+5. Implement APIs and connect real content.
+6. Build authoring, review, publishing and authentication.
+7. Add facilitator functionality when it is required.
 
-- Enrolled learners and group membership.
-- Lesson viewed/completed status and overall progress.
-- Learners who may need follow-up based on a transparent, configurable inactivity or progress rule.
-- Assessment outcomes where the course uses assessments.
-- Learner-submitted questions, feedback and assistance requests.
-- Reflections only where the learner explicitly submitted them for review.
-
-Avoid intrusive activity tracking. Do not expose private reflections, unrelated account data or information outside the facilitator's assigned scope. Where possible, show learning trends and common difficulty areas in aggregate.
-
-## 9. Authoring and publishing workflow
-
-The authoring workspace should let an authorised provider:
-
-1. Create or edit a course.
-2. Choose the navigation policy and optional facilitator-led delivery arrangement.
-3. Create, rename and reorder modules and lessons.
-4. Set each lesson's objective and estimated time.
-5. Add, remove and reorder content blocks.
-6. Link approved Library publications and chapters.
-7. Configure FAQs, activities, questions and completion requirements.
-8. Preview the learner experience at desktop and mobile sizes.
-9. Submit the course for review and respond to review comments.
-10. Publish a versioned course release.
-
-Keep the workflow:
-
-**Draft → Submit for review → Approved → Published**
-
-Authors prepare content, reviewers check it, and publishers release approved revisions. Apply these permissions server-side and keep an audit trail.
-
-## 10. Current implementation versus target
-
-The current front end is a demonstration using in-file sample course and publication data. It demonstrates course navigation, lesson content blocks, a reading panel, sample video slot, FAQs, text reflections, multiple-choice checks, browser-local progress and feedback review.
-
-The current SQL migration provides an initial foundation for users and roles, Library publications and revisions, course releases, modules, lessons, content blocks, learning groups, enrolments, lesson progress and assessment attempts. The read-only course and publication API routes exist.
-
-Important gaps between the demonstration and the database/API foundation:
-
-- Learner pages do not yet load course and publication records from the API.
-- The database lesson_content_blocks.block_type list does not yet match the full front-end block inventory.
-- Lesson-level Library reading references need a persisted relationship to a publication revision and chapter.
-- FAQ content, structured activity definitions and learner activity submissions need data structures.
-- Learner feedback and assistance requests need dedicated records and access policies.
-- Completion policies and prerequisite relationships need to be designed.
-- Assessment pass thresholds and passed-state reporting need to be defined.
-- The current schema does not yet provide media asset management.
-- Authentication, role enforcement, authoring writes and shared learner progress are not enabled.
-- The current browser-local demo data is not shared across devices or accounts.
-
-Do not apply the existing initial migration to production learner data as though it implements this specification. Prepare and review a follow-up migration first.
-
-## 11. Recommended implementation sequence
-
-### Phase A — Finalise the experience model
-- Approve the teaching mode and navigation policy model.
-- Define viewed, completed and passed states.
-- Define completion rule combinations and prerequisite behaviour.
-- Confirm the content block inventory and privacy rules.
-
-### Phase B — Upgrade the preview
-- Make guided and open navigation selectable in sample courses.
-- Show module and lesson status clearly.
-- Add visible prerequisite explanations.
-- Demonstrate configurable completion rules.
-- Add lesson summary and the remaining essential content block layouts.
-- Keep learner interaction and provider preview data clearly labelled as local demonstration data.
-
-### Phase C — Align backend and database
-- Design the next SQL migration for navigation policy, prerequisites, completion rules, lesson-level Library links, FAQs, activities, feedback, assistance requests and media metadata.
-- Add APIs to load the complete published course release and its ordered lesson blocks.
-- Add server-side progress and activity endpoints after authentication is ready.
-- Preserve publication revision pinning.
-
-### Phase D — Secure accounts and authoring
-- Implement authentication and server-side role/scope checks.
-- Build course authoring, review, approval and publishing.
-- Add audit history.
-- Store learner progress and submissions on the server.
-
-### Phase E — Facilitator support and media
-- Add cohorts, schedules, group-scoped facilitator reporting and assistance requests.
-- Add managed video, image, audio and document workflows as required.
-- Add aggregate question and feedback insights with provider moderation.
-
-## 12. Deferred features
-
-Discussion forums are deferred. They require moderation, privacy, safeguarding and escalation processes beyond the first learning experience.
-
-Full audio and document upload management can also be deferred, while keeping the content model ready for those block types.
+This order keeps the demonstration useful while avoiding premature database and LMS complexity.
