@@ -442,7 +442,7 @@ export default function Home() {
   }
 
   function openLesson(id: string, lessonId: string) {
-    const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
+    const selectedCourse = studioCourses.find((item) => item.id === id) ?? studioCourses[0];
     const selectedLessons = getCourseLessons(selectedCourse);
     const selectedIndex = selectedLessons.findIndex((item) => item.id === lessonId);
     const selectedLesson = selectedLessons[selectedIndex];
@@ -468,7 +468,7 @@ export default function Home() {
   }
 
   function continueCourse(id: string) {
-    const selectedCourse = courses.find((item) => item.id === id) ?? courses[0];
+    const selectedCourse = studioCourses.find((item) => item.id === id) ?? studioCourses[0];
     const courseLessons = getCourseLessons(selectedCourse);
     const next = courseLessons.find((item) =>
       !progressData.completed.includes(selectedCourse.id + ":" + item.id) &&
