@@ -56,6 +56,7 @@ type SavedProgress = {
 };
 
 const STORAGE_KEY = "ertoc-learning-preview-v3";
+const STUDIO_DRAFTS_KEY = "ertoc-content-studio-drafts-v1";
 const emptyProgress: SavedProgress = { viewed: [], completed: [], passed: [], reflections: {}, feedback: [] };
 
 const publications: Publication[] = [
@@ -241,7 +242,7 @@ function getMissingPrerequisiteTitles(course: Course, lesson: Lesson, completed:
 
 export default function Home() {
   const [page, setPage] = useState<Page>("home");
-  // Private in-memory copy: the Content Studio demo never writes to the database or localStorage.
+  // Demo drafts are saved locally in this browser only; they are not sent to a server or database.
   const [studioCourses, setStudioCourses] = useState<Course[]>(() => JSON.parse(JSON.stringify(courses)) as Course[]);
   const [savedStudioCourses, setSavedStudioCourses] = useState<Course[]>(() => JSON.parse(JSON.stringify(courses)) as Course[]);
   const [studioSaveMessage, setStudioSaveMessage] = useState("");
@@ -264,6 +265,23 @@ export default function Home() {
   const [feedbackComment, setFeedbackComment] = useState("");
   const [accessMessage, setAccessMessage] = useState("");
   const [completionMessage, setCompletionMessage] = useState("");
+
+  useEffect(() => {
+    try {
+      const savedDrafts = window.localStorage.getItem(STUDIO_DRAFTS_KEY);
+      if (savedDrafts) {
+        const parsedDrafts = JSON.parse(savedDrafts) as unknown;
+        if (Array.isArray(parsedDrafts) && parsedDrafts.every((item) => item && typeof item.id === "string" && Array.isArray(item.modules))) {
+          const restored = parsedDrafts as Course[];
+          setStudioCourses(restored);
+          setSavedStudioCourses(restored);
+          setStudioSaveMessage("Saved drafts restored from this browser.");
+        }
+      }
+    } catch {
+      setStudioSaveMessage("Could not restore saved drafts. You can reset the demo and try again.");
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -426,15 +444,26 @@ export default function Home() {
 
   function saveStudioDraft(andPreview = false) {
     const snapshot = JSON.parse(JSON.stringify(studioCourses)) as Course[];
-    setSavedStudioCourses(snapshot);
-    setStudioSaveMessage("Draft saved in this browser session. It is not published.");
-    if (andPreview) setStudioStep("preview");
+    try {
+      window.localStorage.setItem(STUDIO_DRAFTS_KEY, JSON.stringify(snapshot));
+      setSavedStudioCourses(snapshot);
+      setStudioSaveMessage("Saved successfully in this browser. Your draft will remain available after refresh on this device; it is not published.");
+      if (andPreview) setStudioStep("preview");
+    } catch {
+      setStudioSaveMessage("Save failed. Browser storage may be unavailable or full. Your current edits are still on screen; try again or reduce large embedded media.");
+    }
   }
 
   function resetStudioDemo() {
     setStudioCourses(JSON.parse(JSON.stringify(courses)) as Course[]);
-    setSavedStudioCourses(JSON.parse(JSON.stringify(courses)) as Course[]);
-    setStudioSaveMessage("Demo content reset to the original examples.");
+    const resetSnapshot = JSON.parse(JSON.stringify(courses)) as Course[];
+    setSavedStudioCourses(resetSnapshot);
+    try {
+      window.localStorage.setItem(STUDIO_DRAFTS_KEY, JSON.stringify(resetSnapshot));
+      setStudioSaveMessage("Demo content reset and saved locally.");
+    } catch {
+      setStudioSaveMessage("Demo content reset on screen, but browser storage could not be updated.");
+    }
     setStudioCourseId(courses[0].id); setStudioLessonId("study-references");
     setStudioSelectedBlockId("references-text"); setStudioAddBlockType("");
     setCourseId(courses[0].id); setLessonIndex(1);
@@ -772,7 +801,7 @@ export default function Home() {
           </nav>
 
           {studioStep === "structure" && <section className="studio-step-panel">
-            <div className="studio-panel-heading"><div><div className="kicker">Step 1 · Course structure</div><h2>Organise your course</h2><p>Set the course information, then choose a lesson to work on.</p></div><span className="reader-meta">{studioCourse.modules.length} modules · {studioLessons.length} lessons</span></div>
+            <div className="studio-panel-heading"><div><div className="kicker">Step 1 · Course structure</div><h2>Organise your course</h2><p>Set the course information, then choose a lesson to work on.</p></div><div><span className="pill">Saved locally · demo draft</span><div className="reader-meta">{studioCourse.modules.length} modules · {studioLessons.length} lessons</div></div></div>
             <div className="studio-structure-grid">
               <section className="surface studio-structure-details">
                 <div className="studio-card-heading"><span className="icon-tile">◫</span><div><strong>Course details</strong><small>Basic information learners will see</small></div></div>
