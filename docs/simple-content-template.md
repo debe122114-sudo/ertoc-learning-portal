@@ -82,6 +82,7 @@ An editor can:
 - Add, edit, remove and reorder the supported content blocks across all six categories.
 - Add image, diagram, video, audio and document blocks; enter an asset URL or select a local file for an in-tab preview.
 - Link a lesson block to one of the sample Study Library publications and chapters.
+- Work through three focused views—Structure, Edit lesson and Preview—rather than showing all three workspaces side by side.
 - See a live learner preview that uses the same block renderer as the student-facing lesson page.
 
 **Demo limits:** edits are kept only in React memory for the current browser session. Refreshing or resetting the demo restores the original sample data. Selecting a local file creates a temporary browser preview URL; it does not upload the file, persist it, or create an Azure asset. There is no login, role enforcement, review workflow, save-to-database, approval or publish action.
