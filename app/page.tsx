@@ -18,7 +18,7 @@ type LessonBlock =
   | { id: string; type: "quote"; body: string; source: string }
   | { id: string; type: "scripture"; reference: string; text: string }
   | { id: string; type: "source"; heading: string; entries: string[] }
-  | { id: string; type: "media"; mediaType: "image" | "diagram" | "audio" | "document"; title: string; description: string; assetUrl?: string }
+  | { id: string; type: "media"; mediaType: "image" | "diagram" | "audio" | "document"; title: string; description: string; assetUrl?: string; altText?: string }
   | { id: string; type: "reading"; publicationId: string; chapterIndex?: number; note: string }
   | { id: string; type: "video"; title: string; description: string; assetUrl?: string }
   | { id: string; type: "faq"; items: { question: string; answer: string }[] }
@@ -322,6 +322,15 @@ export default function Home() {
     setStudioCourses((items) => items.map((item) => item.id === studioCourseId ? { ...item, ...patch } : item));
   }
 
+  function updateStudioModule(title: string) {
+    if (!studioLesson) return;
+    const moduleIndex = studioLesson.moduleIndex ?? 0;
+    setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({
+      ...item,
+      modules: item.modules.map((module, index) => index === moduleIndex ? { ...module, title } : module),
+    })));
+  }
+
   function updateStudioLesson(patch: Partial<Lesson>) {
     if (!studioLesson) return;
     setStudioCourses((items) => items.map((item) => item.id !== studioCourseId ? item : ({
@@ -552,7 +561,7 @@ export default function Home() {
           <p>{block.description}</p>
           {block.assetUrl ? (
             block.mediaType === "image" || block.mediaType === "diagram"
-              ? <img className="lesson-media-image" src={block.assetUrl} alt={block.title} />
+              ? <img className="lesson-media-image" src={block.assetUrl} alt={block.altText || block.title} />
               : block.mediaType === "audio"
                 ? <audio className="lesson-audio" controls preload="metadata" src={block.assetUrl}>Your browser does not support audio playback.</audio>
                 : <a className="btn secondary lesson-document-link" href={block.assetUrl} target="_blank" rel="noreferrer">Open supporting document ↗</a>
@@ -741,6 +750,7 @@ export default function Home() {
               <div className="studio-course-summary">
                 {studioField("Course title", studioCourse.title, (value) => updateStudioCourse({ title: value }))}
                 {studioField("Course description", studioCourse.description, (value) => updateStudioCourse({ description: value }), true)}
+                {studioField("Selected module title", studioCourse.modules[studioLesson.moduleIndex ?? 0]?.title ?? "", updateStudioModule)}
               </div>
               {studioCourse.modules.map((module, moduleIndex) => <section className="studio-module" key={moduleIndex}>
                 <div className="studio-module-title"><span>Module {moduleIndex + 1}</span><strong>{module.title}</strong></div>
@@ -796,6 +806,7 @@ export default function Home() {
                       {studioSelectedBlock.type === "media" && <>
                         <label className="studio-field"><span>Media type</span><select value={studioSelectedBlock.mediaType} onChange={event=>patchSelectedStudioBlock({mediaType:event.target.value})}><option value="image">Image</option><option value="diagram">Diagram</option><option value="audio">Audio</option><option value="document">Document</option></select></label>
                         {studioField("Title",studioSelectedBlock.title,value=>patchSelectedStudioBlock({title:value}))}{studioField("Description / caption",studioSelectedBlock.description,value=>patchSelectedStudioBlock({description:value}),true)}
+                        {(studioSelectedBlock.mediaType==="image" || studioSelectedBlock.mediaType==="diagram") && studioField("Alternative text for accessibility",studioSelectedBlock.altText??"",value=>patchSelectedStudioBlock({altText:value}))}
                         {studioField("Asset URL (optional)",studioSelectedBlock.assetUrl??"",value=>patchSelectedStudioBlock({assetUrl:value}),false,"https://…")}
                         <label className="studio-field"><span>Choose a local file for this preview</span><input type="file" accept={studioSelectedBlock.mediaType==="image"||studioSelectedBlock.mediaType==="diagram"?"image/*":studioSelectedBlock.mediaType==="audio"?"audio/*":".pdf,.doc,.docx,.ppt,.pptx"} onChange={event=>{const file=event.target.files?.[0];if(file)patchSelectedStudioBlock({assetUrl:URL.createObjectURL(file)});}} /></label>
                         {studioSelectedBlock.assetUrl && <button className="btn secondary" onClick={()=>patchSelectedStudioBlock({assetUrl:undefined})}>Remove attached preview file</button>}
