@@ -114,15 +114,17 @@ Facilitator monitoring should focus on enrolment, lesson progress, assessment re
 
 All sample content remains fictional and is not approved Church teaching.
 
-## 8. Explicitly out of scope for this preview milestone
+## 8. Preview authoring boundary
 
-Do not build these just to improve the demonstration:
+A demo-only Content Studio is included to validate the author-to-learner workflow. It edits a private in-memory copy of the fictional sample data, supports block insertion/editing/reordering and uses the learner block renderer for its live preview. Local media files are represented using temporary browser object URLs only. These changes are not persisted and are discarded on refresh or reset.
+
+The following production capabilities remain out of scope for this preview milestone:
 
 - Real learner accounts or authentication.
 - Shared/server-side learner progress or submission storage.
 - Facilitator groups, enrolments or schedules.
-- Production authoring, approval and publishing.
-- Media uploads, processing or asset management.
+- Production authoring, approval and publishing services, including persistent drafts and role-enforced review.
+- Server-side media uploads, processing, storage and asset management.
 - New production APIs or database-backed lesson delivery.
 - Discussion forums, messaging or automated FAQ generation.
 
