@@ -71,7 +71,24 @@ When backend publishing is implemented, a published course release should pin a 
 
 In the future authenticated platform, learner reflections are private by default. A learner must explicitly submit one for facilitator review. Feedback about lesson clarity and requests for assistance are separate records, not a substitute for private reflection.
 
-## 8. Current preview limitations
+## 8. Content Studio demonstration
+
+The preview now includes a **Content Studio** screen for testing the authoring experience with fictional sample data.
+
+An editor can:
+
+- Select a sample course and edit its title and description.
+- Add modules and lessons, and edit lesson objectives, estimated time and the simple completion preset.
+- Add, edit, remove and reorder the supported content blocks across all six categories.
+- Add image, diagram, video, audio and document blocks; enter an asset URL or select a local file for an in-tab preview.
+- Link a lesson block to one of the sample Study Library publications and chapters.
+- See a live learner preview that uses the same block renderer as the student-facing lesson page.
+
+**Demo limits:** edits are kept only in React memory for the current browser session. Refreshing or resetting the demo restores the original sample data. Selecting a local file creates a temporary browser preview URL; it does not upload the file, persist it, or create an Azure asset. There is no login, role enforcement, review workflow, save-to-database, approval or publish action.
+
+The Content Studio is a usability prototype for the author-to-learner workflow, not a production authoring or publishing system.
+
+## 9. Current preview limitations
 
 The preview uses fictional sample data and browser-local state. It is not an authoring system or production LMS. It does not provide real learner accounts, shared progress, facilitator groups, production submission storage, media uploads or database-backed lesson delivery.
 
