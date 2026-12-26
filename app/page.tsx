@@ -190,6 +190,35 @@ const courses: Course[] = [
               ] },
             ],
           },
+          {
+            id: "choose-resource",
+            title: "Choose a supporting resource",
+            objective: "Select a resource that helps answer the question you are studying.",
+            estimatedMinutes: 8,
+            blocks: [
+              { id: "resource-choice-text", type: "text", heading: "Match the resource to the question", body: "Different resources serve different purposes. A book chapter may give a detailed explanation, a video may demonstrate an idea, and a short note may help you remember what to explore next." },
+              { id: "resource-choice-reading", type: "reading", publicationId: "learning-handbook", chapterIndex: 0, note: "Open the sample handbook, then return here and choose another lesson whenever you are ready." },
+              { id: "resource-choice-question", type: "question", question: "Which supporting resource would you choose first, and what are you hoping it will explain?" },
+              { id: "resource-choice-summary", type: "summary", title: "Remember", keyPoints: ["Choose a resource that fits your question.", "Use the Library for the wider reading context.", "You can move to another available lesson at any time."] },
+            ],
+          },
+          {
+            id: "review-study-plan",
+            title: "Review your study plan",
+            objective: "Review your plan and check that your next step is practical.",
+            estimatedMinutes: 7,
+            blocks: [
+              { id: "review-plan-text", type: "text", heading: "Make your next step clear", body: "A useful plan identifies what you will study, which resource you will use and one question you want to explore. Keep it achievable and adjust it when necessary." },
+              { id: "review-plan-faq", type: "faq", items: [
+                { question: "Must I complete the lessons in order?", answer: "No. This sample course uses Open study. You can select any available lesson and the preview records which ones you have viewed and completed." },
+              ] },
+              { id: "review-plan-quiz", type: "quiz", question: "What does Open study allow?", options: [
+                { id: "open-any", label: "Choose any available lesson without a required sequence" },
+                { id: "open-locked", label: "Follow a mandatory lesson order" },
+              ], correctOptionId: "open-any", explanation: "Correct. Open study makes lessons selectable while still recording your viewed and completed progress." },
+              { id: "review-plan-summary", type: "summary", title: "Your next step", keyPoints: ["Choose one topic.", "Select a useful supporting resource.", "Review your notes and continue when ready."] },
+            ],
+          },
         ],
       },
     ],
