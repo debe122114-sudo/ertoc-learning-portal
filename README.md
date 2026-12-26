@@ -57,6 +57,6 @@ Database credentials are accessed only in server-side code through `lib/db.ts`. 
 
 ## Deployment
 
-The intended Vercel configuration is the repository root, Next.js framework preset, and production branch `main`. Connect the existing Vercel project to this GitHub repository in **Vercel → Project Settings → Git**. The Vercel project is currently not Git-linked, so automatic deployments will not begin until that connection is completed.
+The Vercel project is connected to this GitHub repository and creates preview deployments from the development branch. The intended production branch is `main`; merge the draft pull request only after the learner experience, security baseline and release checks have been reviewed. A successful preview deployment is not a production release.
 
 Set environment variables in Vercel only after the backend and secure Azure network path have been configured. The current Azure firewall has no allowed client IPs, so the Vercel API will not be able to connect yet.
