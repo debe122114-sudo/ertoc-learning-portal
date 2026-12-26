@@ -801,7 +801,7 @@ export default function Home() {
           </section>}
 
           {studioStep === "lesson" && <section className="studio-step-panel">
-            <div className="studio-panel-heading"><div><div className="kicker">Step 2 · Lesson editor</div><h2>Edit lesson content</h2><p>{studioCourse.title} <span aria-hidden="true">·</span> {studioLesson.moduleTitle}</p></div><button className="btn secondary" onClick={() => setStudioStep("structure")}>← Course structure</button></div>
+            <div className="studio-panel-heading"><div><div className="kicker">Step 2 · Lesson editor</div><h2>Edit lesson content</h2><p>{studioCourse.title} <span aria-hidden="true">·</span> {studioLesson.moduleTitle}</p></div><div className="studio-preview-actions"><button className="btn" onClick={() => saveStudioDraft(false)}>Save draft</button><button className="btn secondary" onClick={() => setStudioStep("structure")}>← Course structure</button></div></div>
             {studioSaveMessage && <p className="studio-help" role="status">{studioSaveMessage}</p>}
             <div className="surface studio-editor-focused">
               <div className="studio-lesson-fields">
