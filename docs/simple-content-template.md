@@ -1,37 +1,53 @@
-# Practical content template: Study Library + Learning Platform
+# Simple content template: Study Library + Learning Platform
 
-This guide defines a simple, repeatable way to prepare study content for the ERToc Learning Portal. Authors should focus on the material and its learning purpose, not on technical layout.
+This is a practical guide for preparing sample or future approved learning content. The template is intentionally simple; it does not require authors to understand the underlying technology.
 
-## 1. Two connected areas
+## 1. Keep the two areas distinct
 
-- **Study Library** is the reading collection: approved books, publications, chapters and reference materials.
-- **Courses** provide the guided or open study journey through modules, lessons, activities and assessments.
-- A course links to the relevant Library publication revision and, where useful, a particular chapter. It does not copy the whole book into the lesson.
-- A facilitator-led group uses the same course structure, with a facilitator and schedule.
-
-The Library remains a straightforward reading experience. The course is where the teaching sequence and learner interaction happen.
+- **Study Library:** straightforward reading of approved books, publications, chapters and references.
+- **Courses:** guided or open study through modules and lessons.
+- A lesson links to the relevant Library publication or chapter instead of copying a whole book.
+- A facilitator-led group uses the same course structure, with an optional facilitator and schedule.
 
 ## 2. Course structure
 
-**Course → Module → Lesson → ordered content blocks and activities**
+**Course → Module → Lesson → ordered content blocks**
 
-A course should include a title, summary, audience, level, learning outcomes, teaching/navigation policy and estimated duration. Each module has a short title and position. Each lesson has one focused objective, estimated time, ordered content blocks and completion requirements.
-
-## 3. Teaching methods
-
-| Learner experience | How it works |
+| Level | Suggested fields |
 | --- | --- |
-| Guided learning (default) | Recommended lesson order, progress display, previous/next navigation, prerequisites where required and permission to revisit completed lessons. |
-| Open study | All published lessons are selectable; no sequence is enforced, but viewed and completed progress is recorded. |
-| Facilitator-led | A group has a facilitator and recommended schedule or target dates. Learners can study ahead and revisit earlier lessons. It uses the same course and module structure. |
+| Course | Title, description, audience, level, estimated duration, learning mode |
+| Module | Title, short description, position |
+| Lesson | Title, objective, estimated time, optional prerequisite, completion preset |
+| Content block | Stable ID, type, position, block-specific content |
 
-Guided/open controls navigation. Facilitator-led controls the group delivery arrangement. A facilitator-led course can use either guided or open navigation.
+## 3. Learning modes
 
-## 4. Lesson content blocks
+| Mode | Learner experience |
+| --- | --- |
+| Guided (default) | Recommended order, previous/next navigation and progress. Learners may move freely unless a prerequisite applies. |
+| Open | Learners select any available lesson. The recommended structure remains visible. |
+| Facilitator-led | Same course structure, with an assigned facilitator and optional schedule. The offering uses either Guided or Open navigation. |
 
-Authors can add, remove and reorder blocks in the lesson.
+## 4. Completion presets
 
-| Category | Block types |
+Keep the initial options small:
+
+- **Reading + learner confirmation** (default).
+- **Reading + learner confirmation + pass the lesson check** (optional, for lessons with a knowledge check).
+
+Show these states separately:
+
+- **Viewed:** lesson opened.
+- **Completed:** completion requirements satisfied and learner confirmed.
+- **Passed:** knowledge check or assessment passed, when one exists.
+
+A quiz or reflection is optional unless the author chooses the second completion preset or otherwise marks a supported requirement for the preview. Do not infer completion from simply opening a lesson.
+
+## 5. Six content categories
+
+Authors can arrange blocks in the order that makes sense for the lesson.
+
+| Category | Available block types |
 | --- | --- |
 | Teaching | Heading, paragraph, list, table, callout |
 | Scripture and sources | Scripture reference, quotation, bibliography/source reference |
@@ -40,51 +56,23 @@ Authors can add, remove and reorder blocks in the lesson.
 | Interaction | Reflection, question, FAQ, knowledge check |
 | Summary | Key points, further reading, lesson conclusion |
 
-Each lesson block should have a stable ID, type, position and type-specific content. A lesson does not need every block. Use only the blocks that support its objective.
+Not every lesson needs every block. Use only what supports its objective. The preview uses fictional replaceable examples and placeholders; full media upload and authoring tools come later.
 
-Video, audio, image and document files should be stored in managed asset storage. The database stores media metadata and a secure asset reference, not the binary file.
+## 6. Library reading links
 
-## 5. Completion requirements
+1. An approved publication is available in the Study Library.
+2. A lesson links to the relevant publication and optional chapter.
+3. The learner opens the reading view from the lesson.
+4. The learner returns to the same lesson and position.
 
-Keep these concepts separate:
+When backend publishing is implemented, a published course release should pin a specific approved publication revision so later editions do not silently change existing course material.
 
-- **Viewed:** the learner has opened the lesson.
-- **Completed:** the learner has met its configured completion requirements.
-- **Passed:** the learner has passed an assessment with a pass requirement.
+## 7. Privacy and feedback
 
-Authors can choose reading confirmation, reflection submission, activity completion, knowledge check, assessment pass or a combination. Default to reading and learner confirmation. Quizzes and reflections remain optional unless explicitly made requirements.
+In the future authenticated platform, learner reflections are private by default. A learner must explicitly submit one for facilitator review. Feedback about lesson clarity and requests for assistance are separate records, not a substitute for private reflection.
 
-## 6. Reflection, FAQ and feedback
+## 8. Current preview limitations
 
-- Provider-authored FAQs appear in the relevant lesson.
-- Learner reflection responses are private by default.
-- A learner must explicitly submit a reflection for facilitator review before it becomes visible to the facilitator.
-- Learner feedback should ask about lesson clarity and learning support.
-- A learner can request assistance from the assigned facilitator.
-- Repeated questions may be suggested as new FAQs, but a provider must review and approve each answer before publication.
+The preview uses fictional sample data and browser-local state. It is not an authoring system or production LMS. It does not provide real learner accounts, shared progress, facilitator groups, production submission storage, media uploads or database-backed lesson delivery.
 
-Do not ask learners to put sensitive pastoral or personal information into ordinary lesson feedback.
-
-## 7. Library links
-
-1. An authorised editor creates and reviews a publication.
-2. A publisher releases an approved revision.
-3. The course author links that revision and optionally a chapter to a lesson.
-4. The learner opens the reading view from the lesson.
-5. The learner returns to the same lesson and position.
-
-A published course release should pin a specific publication revision. A later edition must not silently change the reading material used by an existing course release.
-
-## 8. Authoring and approval
-
-Keep the workflow straightforward:
-
-**Draft → Submit for review → Approved → Published**
-
-Authors prepare content, reviewers check it, and publishers release approved revisions. The editor should support reordering modules, lessons and content blocks, and previewing the learner experience before submission.
-
-## 9. Demonstration content and current limitations
-
-Current sample publications, courses and lesson blocks are fictional interface examples only. They are not approved Church teaching.
-
-The current preview stores completion, reflections and feedback in this browser only. It does not yet provide shared learner accounts, server-side completion rules, prerequisites, private reflection submissions, facilitator reporting, content editing, media uploads or authenticated publishing. The existing database migration is a starting foundation and requires a follow-up design to support this specification.
+The preview validates display and navigation only. The database content model must be technically reviewed separately before a new migration is designed.
