@@ -56,7 +56,7 @@ Authors can arrange blocks in the order that makes sense for the lesson.
 | Interaction | Reflection, question, FAQ, knowledge check |
 | Summary | Key points, further reading, lesson conclusion |
 
-Not every lesson needs every block. Use only what supports its objective. The preview uses fictional replaceable examples and placeholders; full media upload and authoring tools come later.
+Not every lesson needs every block. Use only what supports its objective. The Content Studio can preview locally selected sample files and includes an alternative-text field for images and diagrams; production media uploads, storage and asset management come later.
 
 ## 6. Library reading links
 
@@ -90,6 +90,6 @@ The Content Studio is a usability prototype for the author-to-learner workflow, 
 
 ## 9. Current preview limitations
 
-The preview uses fictional sample data and browser-local state. It is not an authoring system or production LMS. It does not provide real learner accounts, shared progress, facilitator groups, production submission storage, media uploads or database-backed lesson delivery.
+The preview uses fictional sample data and browser-local state. The Content Studio is a temporary authoring demonstration, not a production authoring system or LMS. It does not provide real learner accounts, shared progress, facilitator groups, production submission storage, media uploads or database-backed lesson delivery.
 
 The preview validates display and navigation only. The database content model must be technically reviewed separately before a new migration is designed.
