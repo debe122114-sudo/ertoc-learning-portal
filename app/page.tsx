@@ -588,7 +588,7 @@ export default function Home() {
   function renderBlock(block: LessonBlock) {
     switch (block.type) {
       case "text": {
-        const paragraphs = block.body.split(/\\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
+        const paragraphs = block.body.split(/\n{2,}/).map((paragraph) => paragraph.trim()).filter(Boolean);
         return <section className="lesson-block" key={block.id}>{block.heading && <h2>{block.heading}</h2>}{paragraphs.map((paragraph, index) => <p key={block.id + "-p-" + index}>{paragraph}</p>)}</section>;
       }
       case "list":
