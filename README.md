@@ -1,35 +1,62 @@
-# ERToc Learning Portal — MVP demonstration
+# ERToc Learning Portal
 
-A content-neutral static prototype for the ERToc Study Library and Learning Portal.
+A Next.js application for the ERToc Study Library and Learning Portal.
 
-## Run locally
+## Product scope
 
-Open `index.html` in a modern browser. No build step or package installation is required.
+- Study Library: publications, revisions, chapters and structured content blocks.
+- Learning management: courses, releases, modules, lessons, activities and assessments.
+- Learner experience: catalogue, reading, lesson navigation and progress.
+- Future facilitator support: learning groups and enrolments.
+- Content governance: draft, review, approval and publication states.
 
-## Included
+All visible sample content is fictional demonstration material and is not approved Church teaching.
 
-- Public landing page and navigation
-- Study Library and sample publication reader
-- Course catalogue, modules and lesson reader
-- Sample multiple-choice learning check
-- Browser-local lesson completion and student dashboard
-- Demo content administration for adding sample publications and courses
+## Technology
 
-## Important limitations
+- Next.js App Router and React
+- TypeScript
+- PostgreSQL via the server-only `pg` driver
+- SQL migration files in `db/migrations`
+- Vercel deployment from GitHub
 
-- All included material is fictional demonstration content, not approved Church teaching.
-- The admin interface has no authentication or authorization. Do not enter real Church content or personal/student information.
-- Data and progress are stored in the current browser's localStorage only; they are not shared between devices.
-- There is no database, server-side API, account registration, or secure role enforcement yet.
-- This is an MVP prototype, not ready for production use with real learners.
+## Local development
+
+Requirements: Node.js 20.9 or later and npm.
+
+```bash
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+The front-end demonstration works without database credentials. Database API routes return a safe configuration response until the database environment variables are supplied.
+
+## Database setup
+
+1. Create the Azure PostgreSQL application database (for example `ertoc_lms`).
+2. Create a restricted application login (for example `ertoc_app`); do not use the server administrator login from the application.
+3. Review and apply `db/migrations/001_initial_schema.sql` using a controlled migration process.
+4. Configure the server-side variables shown in `.env.example`.
+
+Never commit `.env.local`, passwords, connection strings, tokens or other secrets.
+
+## API
+
+- `GET /api/health` — application/database readiness (does not expose credentials or host details).
+- `GET /api/publications` — published Study Library catalogue.
+- `GET /api/courses` — published course catalogue.
+
+The API currently provides read-only public catalogue access. Write endpoints and authoring controls are deliberately withheld until authentication, role-based authorization, CSRF protections where applicable, audit logging and review workflows are implemented.
+
+## Security status
+
+This is a development foundation, not production-ready for real learner accounts or Church content. Authentication, account recovery, server-side authorization, rate limiting, audit trails, private learner progress and assessment submission are not yet enabled. Do not enter personal learner data.
+
+Database credentials are accessed only in server-side code through `lib/db.ts`. Do not prefix secrets with `NEXT_PUBLIC_`.
 
 ## Deployment
 
-The project is a static site. Vercel can deploy it directly from the repository with no build command and the repository root as the output directory. The existing Vercel project can be connected to this GitHub repository to enable automatic production deployments on pushes to the configured production branch.
+The Vercel project is connected to this GitHub repository and creates preview deployments from the development branch. The intended production branch is `main`; merge the draft pull request only after the learner experience, security baseline and release checks have been reviewed. A successful preview deployment is not a production release.
 
-## Next development steps
-
-1. Connect this repository to the existing Vercel project.
-2. Add authentication and server-side authorization before enabling real admin access.
-3. Introduce a database-backed content API when the Azure PostgreSQL environment is ready.
-4. Replace browser-local demo storage with persistent, user-scoped records.
+Set environment variables in Vercel only after the backend and secure Azure network path have been configured. The current Azure firewall has no allowed client IPs, so the Vercel API will not be able to connect yet.
